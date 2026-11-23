@@ -2633,17 +2633,28 @@ def get_available_vehicles(date_depart, heure_depart, date_retour, heure_retour,
         zone_id=int(zone)
     ).exclude(
         id__in=list(reserved_vehicles) + list(blocked_vehicles)
-    )
+    ).select_related('modele', 'categorie')
+
+    candidates = list(candidates)
+
+    # PERF : dernière réservation de chaque véhicule en UNE seule requête (avant : 1 requête par véhicule)
+    dernieres_res = {}
+    if candidates:
+        dernieres_qs = Reservation.objects.filter(
+            vehicule_id__in=[v.id for v in candidates],
+            etat_reservation__in=["reserve", "loue"],
+            status="confirmee",
+            date_heure_fin__lt=date_heure_debut
+        ).select_related(
+            'lieu_depart__zone', 'lieu_retour__zone'
+        ).order_by('vehicule_id', '-date_heure_fin').distinct('vehicule_id')
+        for r in dernieres_qs:
+            dernieres_res[r.vehicule_id] = r
 
     available_vehicles = []
 
     for vehicle in candidates:
-        derniere_res = Reservation.objects.filter(
-            vehicule=vehicle,
-            etat_reservation__in=["reserve", "loue"],
-            status="confirmee",
-            date_heure_fin__lt=date_heure_debut
-        ).order_by('-date_heure_fin').first()
+        derniere_res = dernieres_res.get(vehicle.id)
 
         if not derniere_res:
             available_vehicles.append(vehicle)
@@ -2860,6 +2871,20 @@ def appliquer_promo_dynamique(pourcentage_actuel, pourcentage_dyn, limite):
 
 
 def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_depart, date_retour, heure_retour, client_id, prime_code, country_code):
+    # PERF : cache des options pour CETTE recherche (même code + mêmes jours + même zone = même résultat)
+    # Local à l'appel -> aucun partage entre utilisateurs simultanés.
+    _cache_options = {}
+    def search_option_DA_cache(code, total_days, lieu_depart):
+        cle = ('DA', code, total_days, lieu_depart.zone_id if lieu_depart is not None else None)
+        if cle not in _cache_options:
+            _cache_options[cle] = search_option_DA(code, total_days, lieu_depart)
+        return dict(_cache_options[cle])
+    def search_option_cache(code, total_days, lieu_depart):
+        cle = ('EUR', code, total_days, lieu_depart.zone_id if lieu_depart is not None else None)
+        if cle not in _cache_options:
+            _cache_options[cle] = search_option(code, total_days, lieu_depart)
+        return dict(_cache_options[cle])
+
     try:
         date_depart = datetime.strptime(date_depart, "%Y-%m-%d").date()
         date_retour = datetime.strptime(date_retour, "%Y-%m-%d").date()
@@ -3070,7 +3095,6 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
     # Promotion par catégorie client : si la promo ne s'applique pas à toutes les catégories,
     # le client (client_id envoyé par le front) doit avoir une catégorie parmi categorie_one..four.
     # Sans client_id, la promo ne s'applique pas.
-    print(f"[DEBUG PROMO CAT] promo={promotions.id if promotions else None} name={promotions.name if promotions else None} tout_categorie={promotions.tout_categorie if promotions else None} promotion_value_avant={promotion_value} client_id={client_id!r}")
     if promotions and promotions.tout_categorie == "non":
         client_categorie_promo = None
         if client_id :
@@ -3086,8 +3110,6 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             promotion_value = promotion_value
         else :
             promotion_value = 0
-        print(f"[DEBUG PROMO CAT] client_categorie={client_categorie_promo.id if client_categorie_promo else None} ({client_categorie_promo.name if client_categorie_promo else None}) promo_categories={[c.id if c else None for c in (promotions.categorie_one, promotions.categorie_two, promotions.categorie_three, promotions.categorie_four)]}")
-    print(f"[DEBUG PROMO CAT] promotion_value_apres={promotion_value}")
 
     # ── Meilleure promo par véhicule ──
     # On garde toutes les promos actives qui s'appliquent à la zone et à la catégorie du client,
@@ -3109,7 +3131,11 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         date_debut__lte=date_retour,
         date_fin__gte=date_depart,
         active_passive=True
-    )
+    ).select_related(
+        'zone_one', 'zone_two', 'zone_three',
+        'categorie_one', 'categorie_two', 'categorie_three', 'categorie_four',
+        'model_one', 'model_two', 'model_three', 'model_four', 'model_five',
+    )  # PERF : évite 1 requête par champ et par promo
     for promo_c in promos_actives :
         # Zone
         if promo_c.tout_zone == "oui":
@@ -3149,7 +3175,6 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "date_debut": promo_c.date_debut,
             "date_fin": promo_c.date_fin,
         })
-    print(f"[DEBUG PROMO BEST] candidates={[(c['promo'].id, c['promo'].name, c['value'], c['models']) for c in promos_candidates]}")
 
     date_annulation = None
     annulation = ConditionAnnulation.objects.filter(id=1).first()
@@ -3201,7 +3226,6 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 return {"message": "Client has a high risk, cannot proceed"}
             elif client_status.get("message") == "positif":
                 client_pr = client.reduction if client.reduction is not None else 0
-                print(f"[DEBUG PROMO CAT] client_pr (fidelite)={client_pr}")
                 client_sold = float(client.solde) * taux_change if client.solde is not None else 0
 
             else:
@@ -3260,10 +3284,10 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         ).first()
         total += float(supplements_two.montant) * taux_change if supplements_two else 0
 
-        frais_dossier = search_option_DA("FRAIS_DOSSIER", total_days, lieu_depart)
+        frais_dossier = search_option_DA_cache("FRAIS_DOSSIER", total_days, lieu_depart)
         total += frais_dossier["total"] 
 
-        paiement_anticipe = search_option_DA("P_ANTICIPE", total_days, lieu_depart)
+        paiement_anticipe = search_option_DA_cache("P_ANTICIPE", total_days, lieu_depart)
         opt_payment_name = paiement_anticipe["name"]
         opt_payment_name_en = paiement_anticipe["name_en"]
         opt_payment_name_ar = paiement_anticipe["name_ar"]
@@ -3310,10 +3334,10 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": type_de_paiement_badge,
         }
 
-        vip_limit = search_option_DA("KLM_ILLIMITED", total_days, lieu_depart)
+        vip_limit = search_option_DA_cache("KLM_ILLIMITED", total_days, lieu_depart)
         vip_limit_value = vip_limit["limit"]
 
-        klm_illimite = search_option_DA("KLM_ILLIMITED", total_days, lieu_depart)
+        klm_illimite = search_option_DA_cache("KLM_ILLIMITED", total_days, lieu_depart)
         opt_klm_name = klm_illimite["name"]
         opt_klm_name_en = klm_illimite["name_en"]
         opt_klm_name_ar = klm_illimite["name_ar"]
@@ -3323,7 +3347,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_klm_limit = vip_limit_value if client is not None and client.categorie_client.name == "VIP" and client.categorie_client is not None else klm_illimite["limit"]
         opt_klm_penalite = klm_illimite["penalite"]
         
-        klm_illimite_b = search_option_DA("KLM_ILLIMITED_B", total_days, lieu_depart)
+        klm_illimite_b = search_option_DA_cache("KLM_ILLIMITED_B", total_days, lieu_depart)
         opt_klm_b_name = klm_illimite_b["name"]
         opt_klm_b_name_en = klm_illimite_b["name_en"]
         opt_klm_b_name_ar = klm_illimite_b["name_ar"]
@@ -3333,7 +3357,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_klm_b_limit = vip_limit_value if client is not None and client.categorie_client.name == "VIP" and client.categorie_client is not None else klm_illimite_b["limit"]
         opt_klm_b_penalite = klm_illimite_b["penalite"]
 
-        klm_illimite_c = search_option_DA("KLM_ILLIMITED_C", total_days, lieu_depart)
+        klm_illimite_c = search_option_DA_cache("KLM_ILLIMITED_C", total_days, lieu_depart)
         opt_klm_c_name = klm_illimite_c["name"]
         opt_klm_c_name_en = klm_illimite_c["name_en"]
         opt_klm_c_name_ar = klm_illimite_c["name_ar"]
@@ -3343,7 +3367,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_klm_c_limit =  vip_limit_value if client is not None and client.categorie_client.name == "VIP" and client.categorie_client is not None else klm_illimite_c["limit"] 
         opt_klm_c_penalite = klm_illimite_c["penalite"]
 
-        nd_driver = search_option_DA("ND_DRIVER", total_days, lieu_depart)
+        nd_driver = search_option_DA_cache("ND_DRIVER", total_days, lieu_depart)
         opt_nd_driver_name = nd_driver["name"]
         opt_nd_driver_name_en = nd_driver["name_en"]
         opt_nd_driver_name_ar = nd_driver["name_ar"]
@@ -3351,7 +3375,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_nd_driver_unit = nd_driver["prix"]
         opt_nd_driver_total = nd_driver["total"]
 
-        plein_carburant = search_option_DA("P_CARBURANT", total_days, lieu_depart)
+        plein_carburant = search_option_DA_cache("P_CARBURANT", total_days, lieu_depart)
         opt_carburant_name = plein_carburant["name"]
         opt_carburant_name_en = plein_carburant["name_en"]
         opt_carburant_name_ar = plein_carburant["name_ar"]
@@ -3359,7 +3383,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_carburant_unit = plein_carburant["prix"]
         opt_carburant_total = plein_carburant["total"]
 
-        siege_a = search_option_DA("S_BEBE_5", total_days, lieu_depart)
+        siege_a = search_option_DA_cache("S_BEBE_5", total_days, lieu_depart)
         opt_siege_a_name = siege_a["name"]
         opt_siege_a_name_en = siege_a["name_en"]
         opt_siege_a_name_ar = siege_a["name_ar"]
@@ -3367,7 +3391,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_siege_a_unit = siege_a["prix"]
         opt_siege_a_total = siege_a["total"]
 
-        siege_b = search_option_DA("S_BEBE_13", total_days, lieu_depart)
+        siege_b = search_option_DA_cache("S_BEBE_13", total_days, lieu_depart)
         opt_siege_b_name = siege_b["name"]
         opt_siege_b_name_en = siege_b["name_en"]
         opt_siege_b_name_ar = siege_b["name_ar"]
@@ -3375,7 +3399,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_siege_b_unit = siege_b["prix"]
         opt_siege_b_total = siege_b["total"]
 
-        siege_c = search_option_DA("S_BEBE_18", total_days, lieu_depart)
+        siege_c = search_option_DA_cache("S_BEBE_18", total_days, lieu_depart)
         opt_siege_c_name = siege_c["name"]
         opt_siege_c_name_en = siege_c["name_en"]
         opt_siege_c_name_ar = siege_c["name_ar"]
@@ -3631,7 +3655,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_siege_bebe_18_badge,
         }
     
-        base_a = search_option_DA("BASE_P_1", total_days, lieu_depart)
+        base_a = search_option_DA_cache("BASE_P_1", total_days, lieu_depart)
         base_a_name = base_a["name"]
         base_a_name_en = base_a["name_en"]
         base_a_name_ar = base_a["name_ar"]
@@ -3641,7 +3665,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         base_a_category = base_a["categorie"]
         base_a_caution = base_a["caution"]
 
-        base_b = search_option_DA("BASE_P_2", total_days, lieu_depart)
+        base_b = search_option_DA_cache("BASE_P_2", total_days, lieu_depart)
         base_b_name = base_b["name"]
         base_b_name_en = base_b["name_en"]
         base_b_name_ar = base_b["name_ar"]
@@ -3651,7 +3675,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         base_b_category = base_b["categorie"]
         base_b_caution = base_b["caution"]
 
-        base_c = search_option_DA("BASE_P_3", total_days, lieu_depart)
+        base_c = search_option_DA_cache("BASE_P_3", total_days, lieu_depart)
         base_c_name = base_c["name"]
         base_c_name_en = base_c["name_en"]
         base_c_name_ar = base_c["name_ar"]
@@ -3661,7 +3685,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         base_c_category = base_c["categorie"]
         base_c_caution = base_c["caution"]
 
-        standart_a = search_option_DA("STANDART_P_1", total_days, lieu_depart)
+        standart_a = search_option_DA_cache("STANDART_P_1", total_days, lieu_depart)
         standart_a_name = standart_a["name"]
         standart_a_name_en = standart_a["name_en"]
         standart_a_name_ar = standart_a["name_ar"]
@@ -3670,7 +3694,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         standart_a_total = standart_a["total"]
         standart_a_caution = standart_a["caution"]
 
-        standart_b = search_option_DA("STANDART_P_2", total_days, lieu_depart)
+        standart_b = search_option_DA_cache("STANDART_P_2", total_days, lieu_depart)
         standart_b_name = standart_b["name"]
         standart_b_name_en = standart_b["name_en"]
         standart_b_name_ar = standart_b["name_ar"]
@@ -3679,7 +3703,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         standart_b_total = standart_b["total"]
         standart_b_caution = standart_b["caution"]
 
-        standart_c = search_option_DA("STANDART_P_3", total_days, lieu_depart)
+        standart_c = search_option_DA_cache("STANDART_P_3", total_days, lieu_depart)
         standart_c_name = standart_c["name"]
         standart_c_name_en = standart_c["name_en"]
         standart_c_name_ar = standart_c["name_ar"]
@@ -3688,7 +3712,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         standart_c_total = standart_c["total"]
         standart_c_caution = standart_c["caution"]
 
-        max_a = search_option_DA("MAX_P_1", total_days, lieu_depart)
+        max_a = search_option_DA_cache("MAX_P_1", total_days, lieu_depart)
         max_a_name = max_a["name"]
         max_a_name_en = max_a["name_en"]
         max_a_name_ar = max_a["name_ar"]
@@ -3697,7 +3721,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         max_a_total = max_a["total"] if max_a["total"] > max_a["min_prix"] else max_a["min_prix"]
         max_a_caution = max_a["caution"] 
 
-        max_b = search_option_DA("MAX_P_2", total_days, lieu_depart)
+        max_b = search_option_DA_cache("MAX_P_2", total_days, lieu_depart)
         max_b_name = max_b["name"]
         max_b_name_en = max_b["name_en"]
         max_b_name_ar = max_b["name_ar"]
@@ -3706,7 +3730,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         max_b_total = max_b["total"] if max_b["total"] > max_b["min_prix"] else max_b["min_prix"]
         max_b_caution = max_b["caution"]
 
-        max_c = search_option_DA("MAX_P_3", total_days, lieu_depart)
+        max_c = search_option_DA_cache("MAX_P_3", total_days, lieu_depart)
         max_c_name = max_c["name"]
         max_c_name_en = max_c["name_en"]
         max_c_name_ar = max_c["name_ar"]
@@ -3910,6 +3934,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         modeles_ajoutes = set()
         total_brut = 0
 
+        supplements_valeur_cache = list(Supplement.objects.filter(valeur__gt=0))
         for vehicle in available_vehicles:
             if vehicle.modele.id in modeles_ajoutes:
                 continue
@@ -3963,7 +3988,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 prix_jour = cout_total_tarif / jours_couverts  # prix moyen pondéré
                 total_primary = total
                 
-                supplements_valeur = Supplement.objects.filter(valeur__gt=0)
+                supplements_valeur = supplements_valeur_cache  # PERF : chargé une seule fois avant la boucle
                 
                 for supplement in supplements_valeur:
                     start_hour = float(heure_depart[:2]) + float(heure_depart[3:])/60
@@ -3994,7 +4019,6 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                         # Promo principale (nom affiché) = celle qui apporte le plus de remise
                         if meilleure_promo is None or jours_par_promo[promo_jour["promo"].id] > jours_par_promo.get(meilleure_promo["promo"].id, 0):
                             meilleure_promo = promo_jour
-                print(f"[DEBUG PROMO JOURS] vehicule modele={vehicle.modele.id} somme_reduction={somme_reduction} total_days={total_days} detail={jours_par_promo}")
                 if meilleure_promo is not None and total_days > 0 :
                     promotions = meilleure_promo["promo"]
                     promotion_value = somme_reduction / total_days
@@ -4007,7 +4031,6 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 else :
                     promotion_value = 0
                     promotion_name = None
-                print(f"[DEBUG PROMO BEST] vehicule modele={vehicle.modele.id} promo={meilleure_promo['promo'].id if meilleure_promo else None} value={promotion_value}")
                 # La promo s'applique-t-elle à CE véhicule ? (tous modèles ou modèle 1..5)
                 model_ids_promo = [m.id for m in (model_one, model_two, model_three, model_four, model_five) if m is not None]
                 promo_applicable = bool(promotions) and promotion_value > 0 and (
@@ -4089,7 +4112,8 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 montant_avant_dyn = float(montant_promotion or 0)
                 is_promo_dynamique = False
                 promo_name_vehicule = promotion_name
-                pourcentage_dyn = promo_dynamique_pourcentage(tarif_dyn, vehicle, recherche_debut_utc, recherche_fin_utc)
+                # PERF : même règle que promo_dynamique_pourcentage, via vehicules_trou (calculé une fois)
+                pourcentage_dyn = float(tarif_dyn.pourcentage) if vehicle.id in vehicules_trou else 0
                 nouveau_pourcentage = appliquer_promo_dynamique(percentage, pourcentage_dyn, tarif_dyn.limit_pourcentage if tarif_dyn else None)
                 if nouveau_pourcentage > float(percentage or 0):
                     is_promo_dynamique = True
@@ -4588,7 +4612,6 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 return {"message": "Client has a high risk, cannot proceed"}
             elif client_status.get("message") == "positif":
                 client_pr = client.reduction if client.reduction is not None else 0
-                print(f"[DEBUG PROMO CAT] client_pr (fidelite)={client_pr}")
                 client_sold = client.solde if client.solde is not None else 0
             else:
                 return client_status 
@@ -4646,10 +4669,10 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
 
             
 
-        frais_dossier = search_option("FRAIS_DOSSIER", total_days, lieu_depart)
+        frais_dossier = search_option_cache("FRAIS_DOSSIER", total_days, lieu_depart)
         total += float(frais_dossier["total"])
         
-        paiement_anticipe = search_option("P_ANTICIPE", total_days, lieu_depart)
+        paiement_anticipe = search_option_cache("P_ANTICIPE", total_days, lieu_depart)
         opt_payment_name = paiement_anticipe["name"]
         opt_payment_name_en = paiement_anticipe["name_en"]
         opt_payment_name_ar = paiement_anticipe["name_ar"]
@@ -4696,7 +4719,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": type_de_paiement_badge,
         }
 
-        klm_illimite = search_option("KLM_ILLIMITED", total_days, lieu_depart)
+        klm_illimite = search_option_cache("KLM_ILLIMITED", total_days, lieu_depart)
         opt_klm_name = klm_illimite["name"]
         opt_klm_name_en = klm_illimite["name_en"]
         opt_klm_name_ar = klm_illimite["name_ar"]
@@ -4706,7 +4729,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_klm_limit = klm_illimite["limit"]
         opt_klm_penalite = klm_illimite["penalite"]
 
-        klm_illimite_b = search_option("KLM_ILLIMITED_B", total_days, lieu_depart)
+        klm_illimite_b = search_option_cache("KLM_ILLIMITED_B", total_days, lieu_depart)
         opt_klm_b_name = klm_illimite_b["name"]
         opt_klm_b_name_en = klm_illimite_b["name_en"]
         opt_klm_b_name_ar = klm_illimite_b["name_ar"]
@@ -4716,7 +4739,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_klm_b_limit = klm_illimite_b["limit"]
         opt_klm_b_penalite = klm_illimite_b["penalite"]
 
-        klm_illimite_c = search_option("KLM_ILLIMITED_C", total_days, lieu_depart)
+        klm_illimite_c = search_option_cache("KLM_ILLIMITED_C", total_days, lieu_depart)
         opt_klm_c_name = klm_illimite_c["name"]
         opt_klm_c_name_en = klm_illimite_c["name_en"]
         opt_klm_c_name_ar = klm_illimite_c["name_ar"]
@@ -4726,7 +4749,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_klm_c_limit = klm_illimite_c["limit"]
         opt_klm_c_penalite = klm_illimite_c["penalite"]
 
-        nd_driver = search_option("ND_DRIVER", total_days, lieu_depart)
+        nd_driver = search_option_cache("ND_DRIVER", total_days, lieu_depart)
         opt_nd_driver_name = nd_driver["name"]
         opt_nd_driver_name_en = nd_driver["name_en"]
         opt_nd_driver_name_ar = nd_driver["name_ar"]
@@ -4734,7 +4757,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_nd_driver_unit = nd_driver["prix"]
         opt_nd_driver_total = nd_driver["total"]
 
-        plein_carburant = search_option("P_CARBURANT", total_days, lieu_depart)
+        plein_carburant = search_option_cache("P_CARBURANT", total_days, lieu_depart)
         opt_carburant_name = plein_carburant["name"]
         opt_carburant_name_en = plein_carburant["name_en"]
         opt_carburant_name_ar = plein_carburant["name_ar"]
@@ -4742,7 +4765,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_carburant_unit = plein_carburant["prix"]
         opt_carburant_total = plein_carburant["total"]
 
-        siege_a = search_option("S_BEBE_5", total_days, lieu_depart)
+        siege_a = search_option_cache("S_BEBE_5", total_days, lieu_depart)
         opt_siege_a_name = siege_a["name"]
         opt_siege_a_name_en = siege_a["name_en"]
         opt_siege_a_name_ar = siege_a["name_ar"]
@@ -4750,7 +4773,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_siege_a_unit = siege_a["prix"]
         opt_siege_a_total = siege_a["total"]
 
-        siege_b = search_option("S_BEBE_13", total_days, lieu_depart)
+        siege_b = search_option_cache("S_BEBE_13", total_days, lieu_depart)
         opt_siege_b_name = siege_b["name"]
         opt_siege_b_name_en = siege_b["name_en"]
         opt_siege_b_name_ar = siege_b["name_ar"]
@@ -4758,7 +4781,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_siege_b_unit = siege_b["prix"]
         opt_siege_b_total = siege_b["total"]
 
-        siege_c = search_option("S_BEBE_18", total_days, lieu_depart)
+        siege_c = search_option_cache("S_BEBE_18", total_days, lieu_depart)
         opt_siege_c_name = siege_c["name"]
         opt_siege_c_name_en = siege_c["name_en"]
         opt_siege_c_name_ar = siege_c["name_ar"]
@@ -5014,7 +5037,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_siege_bebe_18_badge,
         }
 
-        base_a = search_option("BASE_P_1", total_days, lieu_depart)
+        base_a = search_option_cache("BASE_P_1", total_days, lieu_depart)
         base_a_name = base_a["name"]
         base_a_name_en = base_a["name_en"]
         base_a_name_ar = base_a["name_ar"]
@@ -5024,7 +5047,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         base_a_category = base_a["categorie"]
         base_a_caution = base_a["caution"]
 
-        base_b = search_option("BASE_P_2", total_days, lieu_depart)
+        base_b = search_option_cache("BASE_P_2", total_days, lieu_depart)
         base_b_name = base_b["name"]
         base_b_name_en = base_b["name_en"]
         base_b_name_ar = base_b["name_ar"]
@@ -5034,7 +5057,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         base_b_category = base_b["categorie"]
         base_b_caution = base_b["caution"]
 
-        base_c = search_option("BASE_P_3", total_days, lieu_depart)
+        base_c = search_option_cache("BASE_P_3", total_days, lieu_depart)
         base_c_name = base_c["name"]
         base_c_name_en = base_c["name_en"]
         base_c_name_ar = base_c["name_ar"]
@@ -5044,7 +5067,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         base_c_category = base_c["categorie"]
         base_c_caution = base_c["caution"]
 
-        standart_a = search_option("STANDART_P_1", total_days, lieu_depart)
+        standart_a = search_option_cache("STANDART_P_1", total_days, lieu_depart)
         standart_a_name = standart_a["name"]
         standart_a_name_en = standart_a["name_en"]
         standart_a_name_ar = standart_a["name_ar"]
@@ -5053,7 +5076,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         standart_a_total = standart_a["total"]
         standart_a_caution = standart_a["caution"]
 
-        standart_b = search_option("STANDART_P_2", total_days, lieu_depart)
+        standart_b = search_option_cache("STANDART_P_2", total_days, lieu_depart)
         standart_b_name = standart_b["name"]
         standart_b_name_en = standart_b["name_en"]
         standart_b_name_ar = standart_b["name_ar"]
@@ -5062,7 +5085,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         standart_b_total = standart_b["total"]
         standart_b_caution = standart_b["caution"]
 
-        standart_c = search_option("STANDART_P_3", total_days, lieu_depart)
+        standart_c = search_option_cache("STANDART_P_3", total_days, lieu_depart)
         standart_c_name = standart_c["name"]
         standart_c_name_en = standart_c["name_en"]
         standart_c_name_ar = standart_c["name_ar"]
@@ -5071,7 +5094,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         standart_c_total = standart_c["total"]
         standart_c_caution = standart_c["caution"]
 
-        max_a = search_option("MAX_P_1", total_days, lieu_depart)
+        max_a = search_option_cache("MAX_P_1", total_days, lieu_depart)
         max_a_name = max_a["name"]
         max_a_name_en = max_a["name_en"]
         max_a_name_ar = max_a["name_ar"]
@@ -5080,7 +5103,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         max_a_total = max_a["total"] if max_a["total"] > max_a["min_prix"] else max_a["min_prix"]
         max_a_caution = max_a["caution"] 
 
-        max_b = search_option("MAX_P_2", total_days, lieu_depart)
+        max_b = search_option_cache("MAX_P_2", total_days, lieu_depart)
         max_b_name = max_b["name"]
         max_b_name_en = max_b["name_en"]
         max_b_name_ar = max_b["name_ar"]
@@ -5089,7 +5112,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         max_b_total = max_b["total"] if max_b["total"] > max_b["min_prix"] else max_b["min_prix"]
         max_b_caution = max_b["caution"]
 
-        max_c = search_option("MAX_P_3", total_days, lieu_depart)
+        max_c = search_option_cache("MAX_P_3", total_days, lieu_depart)
         max_c_name = max_c["name"]
         max_c_name_en = max_c["name_en"]
         max_c_name_ar = max_c["name_ar"]
@@ -5293,6 +5316,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         modeles_ajoutes = set()
         total_brut = 0
 
+        supplements_valeur_cache = list(Supplement.objects.filter(valeur__gt=0))
         for vehicle in available_vehicles:
             if vehicle.modele.id in modeles_ajoutes:
                 continue
@@ -5345,7 +5369,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 prix_jour = cout_total_tarif / jours_couverts  # prix moyen pondéré
                 total_primary = total
 
-                supplements_valeur = Supplement.objects.filter(valeur__gt=0)
+                supplements_valeur = supplements_valeur_cache  # PERF : chargé une seule fois avant la boucle
                 for supplement in supplements_valeur:
                     start_hour = float(heure_depart[:2]) + float(heure_depart[3:])/60
                     end_hour = float(heure_retour[:2]) + float(heure_retour[3:])/60
@@ -5376,7 +5400,6 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                         # Promo principale (nom affiché) = celle qui apporte le plus de remise
                         if meilleure_promo is None or jours_par_promo[promo_jour["promo"].id] > jours_par_promo.get(meilleure_promo["promo"].id, 0):
                             meilleure_promo = promo_jour
-                print(f"[DEBUG PROMO JOURS] vehicule modele={vehicle.modele.id} somme_reduction={somme_reduction} total_days={total_days} detail={jours_par_promo}")
                 if meilleure_promo is not None and total_days > 0 :
                     promotions = meilleure_promo["promo"]
                     promotion_value = somme_reduction / total_days
@@ -5389,7 +5412,6 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 else :
                     promotion_value = 0
                     promotion_name = None
-                print(f"[DEBUG PROMO BEST] vehicule modele={vehicle.modele.id} promo={meilleure_promo['promo'].id if meilleure_promo else None} value={promotion_value}")
                 # La promo s'applique-t-elle à CE véhicule ? (tous modèles ou modèle 1..5)
                 model_ids_promo = [m.id for m in (model_one, model_two, model_three, model_four, model_five) if m is not None]
                 promo_applicable = bool(promotions) and promotion_value > 0 and (
@@ -5470,7 +5492,8 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 montant_avant_dyn = float(montant_promotion or 0)
                 is_promo_dynamique = False
                 promo_name_vehicule = promotion_name
-                pourcentage_dyn = promo_dynamique_pourcentage(tarif_dyn, vehicle, recherche_debut_utc, recherche_fin_utc)
+                # PERF : même règle que promo_dynamique_pourcentage, via vehicules_trou (calculé une fois)
+                pourcentage_dyn = float(tarif_dyn.pourcentage) if vehicle.id in vehicules_trou else 0
                 nouveau_pourcentage = appliquer_promo_dynamique(percentage, pourcentage_dyn, tarif_dyn.limit_pourcentage if tarif_dyn else None)
                 if nouveau_pourcentage > float(percentage or 0):
                     is_promo_dynamique = True
