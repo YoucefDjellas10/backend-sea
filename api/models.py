@@ -480,6 +480,7 @@ class ListeClient(models.Model):
     reduction = models.IntegerField(verbose_name="Réduction %", blank=True, null=True)
 
     total_points = models.IntegerField(verbose_name="Total des points", blank=True, null=True)
+    nb_reservations_confirmees = models.IntegerField(verbose_name="Réservations confirmées", blank=True, null=True)
     total_points_char = models.CharField(max_length=50, verbose_name="Total des points (texte)", blank=True, null=True)
     solde = models.DecimalField(
         max_digits=10,

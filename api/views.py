@@ -1551,10 +1551,10 @@ def confirmation_category_download(request):
         "card_border": card_border,
         "kpi_style": kpi_style,
 
-        # ---------- Page 2 : valeurs (NOMBRE_RESERVATIONS a ajouter) ----------
+        # ---------- Page 2 : valeurs ----------
         "CODE_PRIME": livraison.client.code_prime or "",
         "TOTAL_DES_POINTS": total_des_points,
-        "NOMBRE_RESERVATIONS": "",
+        "NOMBRE_RESERVATIONS": livraison.client.nb_reservations_confirmees or 0,
         "SOLDE_PARRAINAGE": solde_parrainage,
         "SOLDE_ANTERIEUR": int(livraison.client.total_points or 0),
         "POINTS_RESERVATION": points_reservation,
