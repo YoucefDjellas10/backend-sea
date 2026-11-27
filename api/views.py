@@ -1482,7 +1482,12 @@ def confirmation_category_download(request):
         accent = "#ffffff"
 
     # Points avec décimales : "597" si entier, sinon "597.5" / "120.75" (pas de "597,0")
-    total_des_points_val = round(float(livraison.client.total_points or 0) + float(livraison.total_reduit_euro or 0), 2)
+    # Solde total = somme des total_reduit_euro des reservations confirmees du client
+    total_confirmees = 0
+    reservations_confirmees = Reservation.objects.filter(client=livraison.client, status="confirmee")
+    for res_confirmee in reservations_confirmees :
+        total_confirmees = total_confirmees + float(res_confirmee.total_reduit_euro or 0)
+    total_des_points_val = round(total_confirmees, 2)
     points_reservation_val = round(float(livraison.total_reduit_euro or 0), 2)
     total_des_points = f"{total_des_points_val:.2f}".rstrip("0").rstrip(".")
     points_reservation = f"{points_reservation_val:.2f}".rstrip("0").rstrip(".")
