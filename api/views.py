@@ -1481,6 +1481,12 @@ def confirmation_category_download(request):
         t_brd = "#874537"
         accent = "#ffffff"
 
+    # Points avec décimales : "597" si entier, sinon "597.5" / "120.75" (pas de "597,0")
+    total_des_points_val = round(float(livraison.client.total_points or 0) + float(livraison.total_reduit_euro or 0), 2)
+    points_reservation_val = round(float(livraison.total_reduit_euro or 0), 2)
+    total_des_points = f"{total_des_points_val:.2f}".rstrip("0").rstrip(".")
+    points_reservation = f"{points_reservation_val:.2f}".rstrip("0").rstrip(".")
+
     card_bg = f"background-color:{t_base};"
     kpi_style = f"{card_bg} border-color:{t_brd}; border-bottom:3px solid {t_bb};"
 
@@ -1534,11 +1540,11 @@ def confirmation_category_download(request):
 
         # ---------- Page 2 : valeurs (NOMBRE_RESERVATIONS a ajouter) ----------
         "CODE_PRIME": livraison.client.code_prime or "",
-        "TOTAL_DES_POINTS": round(float(livraison.client.total_points or 0) + float(livraison.total_reduit_euro or 0), 2),
+        "TOTAL_DES_POINTS": total_des_points,
         "NOMBRE_RESERVATIONS": "",
         "SOLDE_PARRAINAGE": livraison.client.solde or 0,
         "SOLDE_ANTERIEUR": int(livraison.client.total_points or 0),
-        "POINTS_RESERVATION": round(float(livraison.total_reduit_euro or 0), 2),
+        "POINTS_RESERVATION": points_reservation,
     }
 
     html_string = render_to_string("confirmation_with_category_pdf.html.html", context)
