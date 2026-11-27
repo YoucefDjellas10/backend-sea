@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <style>ul {
+  list-style: none; 
+  padding-left: 1em; 
+}
+
+ul li::before {
+  content: "‣"; 
+  margin-right: 0.5em; 
+  color: #092b6b; 
+}
+
+        @page {
+  size: A4;
+  margin: 1px 14px; 
+}
+    </style>
+</head>
+<body style="box-sizing: 0; margin: 0;font-family: Arial, Helvetica, sans-serif;letter-spacing: 0.2px;background-image: url(https://i.ibb.co/JWXhXwHm/filigran0identit-2.jpg);background-repeat: no-repeat;background-color: #ffffff;background-size: contain;color: #1f1f1f; ">
+<!-- ============================================================
+     PAGE 1 : CONFIRMATION DE RÉSERVATION  (même design que la page 2)
+       1. Conducteurs   2. Location & paiement   3. Inclus / options
+       4. Important & clause   5. Annulation   6. Contact
+     ============================================================ -->
+<style type="text/css">
+  .p1 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+  .p1 .sec { border:1px solid rgba(86,116,152,.25); border-radius:12px; padding:6px 10px 8px; margin-top:6px; background-color:transparent; page-break-inside:avoid; break-inside:avoid; }
+  .p1 .sec-h { font-size:10.5px; font-weight:bold; letter-spacing:1px; text-transform:uppercase; color:#141b34; margin:0 0 6px; padding-bottom:4px; border-bottom:1px solid rgba(86,116,152,.2); }
+  .p1 .sec-n { display:inline-block; width:18px; height:18px; line-height:18px; border-radius:50%; color:#f9f9f9; text-align:center; font-size:10px; margin-right:6px; }
+  .p1 .eyebrow { font-size:8px; letter-spacing:1.5px; color:#747474; text-transform:uppercase; }
+  /* conducteurs */
+  .p1 .drv { background-color:#f9f9f9; border:1px solid rgba(86,116,152,.25); border-radius:10px; padding:7px 10px; vertical-align:top; }
+  .p1 .drv-n { font-size:13px; font-weight:bold; color:#141b34; margin:1px 0 4px; }
+  .p1 .kv { font-size:9.5px; color:#747474; line-height:1.55; }
+  .p1 .kv strong { color:#000000; }
+  /* cases blanches (comme la page 2) */
+  .p1 .kpi { background-color:#f9f9f9; border:1px solid rgba(86,116,152,.25); border-bottom:3px solid #141b34; border-radius:8px; padding:6px; text-align:center; }
+  .p1 .kpi-l { font-size:8px; letter-spacing:1px; color:#567498; text-transform:uppercase; }
+  .p1 .kpi-v { font-size:14px; font-weight:bold; color:#141b34; margin-top:2px; word-break:break-word; }
+  /* détails location */
+  .p1 .det td { font-size:9.5px; color:#747474; padding:3px 6px; border-bottom:1px solid rgba(86,116,152,.15); vertical-align:top; }
+  .p1 .det td.l { width:21%; color:#747474; font-size:8.5px; letter-spacing:.5px; text-transform:uppercase; }
+  .p1 .det td.v { color:#000000; font-weight:bold; }
+  /* puces options */
+  .p1 .chip { display:inline-block; background-color:#eef4ff; border:1px solid rgba(86,116,152,.3); color:#141b34; border-radius:14px; padding:3px 9px; font-size:9.5px; margin:0 4px 4px 0; }
+  .p1 .chip-w { background-color:#fff4ec; border-color:rgba(176,70,60,.3); color:#b0463c; }
+  /* listes */
+  .p1 .lst { list-style:none; margin:2px 0 0; padding:0; font-size:9.5px; color:#000000; line-height:1.45; }
+  .p1 .lst li { margin-bottom:3px; padding-left:12px; position:relative; }
+  .p1 .lst li::before { content:"‣"; color:#141b34; position:absolute; left:0; margin:0; }
+  .p1 .note { font-size:9.5px; color:#747474; line-height:1.45; background-color:#fff4ec; border:1px dashed #d62a40; border-radius:10px; padding:6px 9px; }
+  .p1 .season { background-color:#f9f9f9; border:1px solid rgba(86,116,152,.25); border-radius:10px; padding:7px 9px; font-size:9.5px; color:#747474; line-height:1.45; vertical-align:top; }
+  .p1 .season .t { font-size:10.5px; font-weight:bold; color:#141b34; margin-bottom:2px; }
+  .p1 .season mark { background-color:#fff4ec; color:#000000; padding:0 2px; }
+</style>
+
+<div class="p1" style="padding: 6px 4px 0;">
+
+    <!-- ===== En-tête ===== -->
+    <table style="width:100%; margin:0;">
+        <tr>
+            <td><img src="https://i.ibb.co/fd5zQ5m4/cartedevisitenew.png" style="width:120px; display:block;" alt="Logo"/></td>
+            <td style="text-align:right; font-size:10px; color:#141b34; font-weight:bold; line-height:1.5;">
+                <t t-esc="o.lieu_depart.address"/> - Algérie<br/>
+                <span style="font-weight:normal; color:#567498;">Service Livraison :</span> {{ SERVICE }}
+            </td>
+        </tr>
+    </table>
+
+    <!-- ===== Titre ===== -->
+    <div style="text-align:center; margin:6px 0 2px;">
+        <div style="font-size:18px; font-weight:bold; color:#141b34; letter-spacing:.5px;">CONFIRMATION DE RÉSERVATION N° {{ REF }}</div>
+        <div style="font-size:11px; color:#567498; margin-top:1px;"><t t-esc="o.name"/></div>
+    </div>
+
+    <!-- ============ SECTION 1 : CONDUCTEURS ============ -->
+    <div class="sec" style="border-top:3px solid #567498; background-color:rgba(234,247,236,0.5);">
+        <div class="sec-h"><span class="sec-n" style="background-color:#567498;">1</span>Informations conducteur</div>
+        <table style="width:calc(100% + 16px); table-layout:fixed; border-collapse:separate; border-spacing:8px 0; margin:0 -8px;">
+            <tr>
+                <td class="drv" style="border-left:4px solid #567498;">
+                    <div class="eyebrow">Conducteur principal</div>
+                    <div class="drv-n">{{ NOM }} {{ PRÉNOM }}</div>
+                    <div class="kv">Date de naissance : <strong>{{ DATE_DE_NAISSANCE }}</strong></div>
+                    <div class="kv">Date permis : <strong>{{ DATE_PERMIS }}</strong></div>
+                    <div class="kv">N° de vol : <strong>{{ NUM_VOL }}</strong></div>
+                </td>
+                {% if NOM_2EME_CONDUCTEUR %}
+                <td class="drv" style="border-left:4px solid #d62a40;">
+                    <div class="eyebrow">2ème conducteur</div>
+                    <div class="drv-n">{{ NOM_2EME_CONDUCTEUR }} {{ Prenom_2EME_CONDUCTEUR }}</div>
+                    <div class="kv">Date de naissance : <strong>{{ BIRTHDAY_2EME_CONDUCTEUR }}</strong></div>
+                    <div class="kv">Date permis : <strong>{{ DATE_PERMIS_2EME }}</strong></div>
+                </td>
+                {% endif %}
+            </tr>
+        </table>
+    </div>
+
+    <!-- ============ SECTION 2 : LOCATION & PAIEMENT ============ -->
+    <div class="sec" style="border-top:3px solid #141b34; background-color:rgba(245,247,255,0.5);">
+        <div class="sec-h"><span class="sec-n" style="background-color:#141b34;">2</span>Informations location &amp; paiement</div>
+        <table style="width:calc(100% + 12px); table-layout:fixed; border-collapse:separate; border-spacing:6px 0; margin:0 -6px;">
+            <tr>
+                <td class="kpi"><div class="kpi-l">Montant total</div><div class="kpi-v">{{ TOTAL }} DZD</div></td>
+                <td class="kpi"><div class="kpi-l">Acompte versé</div><div class="kpi-v">{{ VERSER }} DZD</div></td>
+                <td class="kpi" style="border-bottom-color:#d62a40;"><div class="kpi-l">Reste à payer à l'arrivée</div><div class="kpi-v" style="color:#d62a40;">{{ RESTE_PAYE }} DZD</div></td>
+                <td class="kpi"><div class="kpi-l">Durée</div><div class="kpi-v">{{ DUREE_RESERVATION }}</div></td>
+            </tr>
+        </table>
+
+        <table class="det" style="width:100%; border-collapse:collapse; margin-top:7px; background-color:#f9f9f9; border:1px solid rgba(86,116,152,.25); border-radius:8px;">
+            <tr>
+                <td class="l">Modèle</td><td class="v">{{ NOM_VEHICULE }}</td>
+                <td class="l">Mode de paiement</td><td class="v">Espèce à la prise</td>
+            </tr>
+            <tr>
+                <td class="l">Période</td>
+                <td class="v" colspan="3">de {{ DATE_DEPART }} {{ HEURE_DEPART }} au {{ DATE_RETOUR }} {{ HEUERE_RETOUR }}</td>
+            </tr>
+            <tr>
+                <td class="l">Lieu &amp; heure de prise</td><td class="v">{{ LIEU_DEPART }}</td>
+                <td class="l">Lieu &amp; heure de retour</td><td class="v">{{ LIEU_RETOIUR }}</td>
+            </tr>
+        </table>
+
+        <div style="margin-top:7px; background-color:#fbf8ef; border:1px solid rgba(86,116,152,.25); border-left:6px solid #141b34; border-radius:6px; padding:7px 11px;">
+            <div style="font-size:11px; color:#141b34; line-height:1.6;"><span style="border-bottom:1.5px solid #d62a40; padding-bottom:1px;">Pour louer ce véhicule, vous devez déposer une caution de : <strong style="font-size:14px; font-style:italic;">{{ CAUTION }} DZD</strong> <span style="font-size:9.5px; color:#747474;">— en espèces à la prise, ou par empreinte bancaire</span></span></div>
+            <div style="font-size:11px; font-weight:bold; color:#d62a40; margin:3px 0 2px;">Vous préférez déposer la caution par empreinte bancaire ?</div>
+            <div style="font-size:9.5px; color:#747474; line-height:1.45;">
+                36 heures avant le début de votre location, vous recevez un e-mail intitulé <strong style="color:#d62a40;">checklist finale</strong>. Cet e-mail contient un lien sécurisé pour déposer votre caution. Le montant de la caution est encaissé temporairement sur le compte de SAFAR EL AMIR et automatiquement remboursé en intégralité sous 07 jours après restitution conforme du véhicule (carburant, état, délais, kilométrage).
+            </div>
+        </div>
+        <div style="font-size:9px; color:#d62a40; text-align:right; margin-top:4px;">- Veuillez noter que les prix affichés en euros sont donnés à titre indicatif</div>
+    </div>
+
+    <!-- ============ SECTION 3 : INCLUS / OPTIONS ============ -->
+    <div class="sec" style="border-top:3px solid #435c7a; background-color:rgba(67,92,122,0.10);">
+        <div class="sec-h"><span class="sec-n" style="background-color:#435c7a;">3</span>Inclus / options</div>
+        <div>
+            {% if klm_limit %}<span class="chip">✓ Le tarif comprend {{ klm_limit }}</span>{% endif %}
+            {% if sb_a %}<span class="chip">{{ sb_a }}</span>{% endif %}
+            {% if sb_b %}<span class="chip">{{ sb_b }}</span>{% endif %}
+            {% if sb_c %}<span class="chip">{{ sb_c }}</span>{% endif %}
+            {% if plein_carburant %}<span class="chip">{{ plein_carburant }}</span>{% endif %}
+            {% if nd_driver %}<span class="chip">{{ nd_driver }}</span>{% endif %}
+            <span class="chip">✔ {{ PROTECTION_NAME }}</span>
+            <span class="chip chip-w">! La protection basique est incluse</span>
+        </div>
+    </div>
+
+    <!-- ============ SECTION 4 : IMPORTANT & CLAUSE ============ -->
+    <div class="sec" style="border-top:3px solid #b0463c; background-color:rgba(176,70,60,0.10);">
+        <div class="sec-h"><span class="sec-n" style="background-color:#b0463c;">4</span>Important &amp; clause</div>
+        <table style="width:100%; border-collapse:collapse;">
+            <tr>
+                <td style="width:58%; vertical-align:top; padding-right:12px;">
+                    <div style="font-size:10.5px; font-weight:bold; color:#141b34;">Pour la prise du véhicule, merci de préparer :</div>
+                    <ul class="lst">
+                        <li>Permis de conduire original valide (de tous les conducteurs mentionnés sur la réservation).</li>
+                        <li>Le reste à payer doit être réglé uniquement en espèces, ainsi que la caution si vous n’avez pas opté pour la caution en ligne.</li>
+                        <li>En cas de caution en espèces, une pièce d’identité originale et valide doit être déposée.</li>
+                    </ul>
+                </td>
+                <td style="vertical-align:top;">
+                    <div class="note">
+                        <strong style="color:#d62a40;">Remarque :</strong> si toutes ces conditions ne sont pas réunies, votre location pourrait être annulée avec des frais. Si le client ne se manifeste pas au bout d'une heure après le rendez-vous et sans nous avertir du retard, la réservation sera automatiquement annulée avec des frais.
+                    </div>
+                </td>
+            </tr>
+        </table>
+        <div style="margin-top:6px; background-color:#f9f9f9; border:1px solid rgba(86,116,152,.25); border-left:4px solid #b0463c; border-radius:8px; padding:6px 10px; font-size:9.5px; color:#000000; line-height:1.45;">
+            <strong style="color:#141b34;">Clause :</strong> Je soussigné
+            <span style="background-color:#fff4ec; padding:0 3px; font-weight:bold;">
+                <t t-esc="o.nom"/>
+                <t>{{ NOM }} {{ PRÉNOM }}</t>
+                <t t-esc="o.prenom"/>
+            </span>,
+            en ma qualité de client, autorise pleinement Safar El Amir à me débiter les frais d'annulation.
+        </div>
+    </div>
+
+    <!-- ============ SECTION 5 : ANNULATION ============ -->
+    <div class="sec" style="border-top:3px solid #d62a40; background-color:rgba(238,175,185,0.25);">
+        <div class="sec-h"><span class="sec-n" style="background-color:#d62a40;">5</span>Annulation gratuite : conditions par saisons</div>
+        <table style="width:calc(100% + 16px); table-layout:fixed; border-collapse:separate; border-spacing:8px 0; margin:0 -8px;">
+            <tr>
+                <td class="season" style="border-top:3px solid #567498;">
+                    <div class="t">Basse saison : du 1er septembre au 30 juin</div>
+                    <mark>Annulation gratuite jusqu’à 7 jours avant la prise en charge,</mark> avec remboursement intégral (hors frais bancaires). Passé ce délai, une journée de location + frais bancaires seront retenus.
+                </td>
+                <td class="season" style="border-top:3px solid #d62a40;">
+                    <div class="t">Haute saison : du 1er juillet au 31 août</div>
+                    <mark>Annulation gratuite jusqu’à 14 jours avant la prise en charge,</mark> avec remboursement intégral (hors frais bancaires). Passé ce délai, une journée de location + frais bancaires seront retenus.
+                </td>
+                <td style="width:96px; vertical-align:middle; text-align:center;">
+                    <img src="https://i.ibb.co/FkgPT3sP/Whats-App-Image-2026-02-12-at-12-16-24.jpg" style="width:84px; height:84px; border-radius:10px; border:1px solid rgba(86,116,152,.25); padding:3px; background-color:#f9f9f9;" alt="QR"/>
+                </td>
+            </tr>
+        </table>
+        <div class="note" style="margin-top:6px;">
+            <strong style="color:#d62a40;">Remarque :</strong> le remboursement s'effectue dans un délai maximum de 15 jours. Pour plus de détails concernant nos conditions de location et d’annulation, veuillez visiter ce lien :
+            <a href="https://www.safarelamir.com/fr/conditions#annul" target="_blank" style="color:#435c7a; font-weight:bold;">Conditions d'annulation</a>
+        </div>
+    </div>
+
+    <!-- ============ SECTION 6 : AGENT DÉDIÉ À LA LIVRAISON ============ -->
+    <div class="sec" style="border-top:3px solid #06470c; background-color:rgba(234,247,236,0.5);">
+        <div class="sec-h"><span class="sec-n" style="background-color:#06470c;">6</span>Votre agent dédié à la livraison</div>
+        <div style="font-size:9.5px; color:#000000; line-height:1.5; background-color:#eaf7ec; border:1px dashed #06470c; border-radius:10px; padding:7px 10px;">
+            {{ address }}
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     PAGE 2 : STATUT CLIENT & PROGRAMME PRIME  (5 sections)
+       1. Tableau de bord   2. Carte Prime   3. Niveaux Prime
+       4. Parrainage        5. Parrain / Filleul & conditions
+     Variables : CATEGORIE (Driver / Essentiel / Excellent / VIP),
+                 CODE_PRIME, TOTAL_DES_POINTS, NOMBRE_RESERVATIONS,
+                 SOLDE_PARRAINAGE, SOLDE_ANTERIEUR, POINTS_RESERVATION,
+                 NOM, PRÉNOM, REF
+     ============================================================ -->
+{# Couleurs selon la catégorie : calculées dans la vue (cat_key, cat_label, t_*, accent, card_bg, card_border, kpi_style) #}
+
+<style type="text/css">
+  .p2 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+  /* --- Sections --- */
+  .p2 .sec { border:1px solid #dfe5ef; border-radius:12px; padding:6px 10px 8px; margin-top:6px; background-color:#fbfcfe; page-break-inside:avoid; break-inside:avoid; }
+  .p2 .sec-h { font-size:10.5px; font-weight:bold; letter-spacing:1px; text-transform:uppercase; color:#092b6b; margin:0 0 6px; padding-bottom:4px; border-bottom:1px solid #e6eaf2; }
+  .p2 .sec-n { display:inline-block; width:18px; height:18px; line-height:18px; border-radius:50%; color:#ffffff; text-align:center; font-size:10px; margin-right:6px; }
+  /* --- 1. Tableau de bord --- */
+  .p2 .kpi { background-color:#d26751; border:1px solid #874537; border-bottom:3px solid #874537; border-radius:8px; padding:7px 6px; text-align:center; }
+  .p2 .kpi-l { font-size:8px; letter-spacing:1px; color:rgba(255,255,255,.85); text-transform:uppercase; }
+  .p2 .kpi-v { font-size:15px; font-weight:bold; color:#ffffff; margin-top:2px; word-break:break-all; }
+  .p2 .kpi-light { background-color:#ffffff; background-image:none; border:1px solid #dfe5ef; border-bottom:3px solid #874537; }
+  .p2 .kpi-light .kpi-l { color:#5a6b8c; }
+  .p2 .kpi-light .kpi-v { color:#092b6b; }
+  /* --- Fonds des cartes (SVG intégrés) : bgm = petites cases, bgc = cartes --- */
+  .p2 .bgm-driver { background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSI0IDAgMzA0IDI2MiIgcHJlc2VydmVBc3BlY3RSYXRpbz0ieE1pZFlNaWQgc2xpY2UiPgo8c3R5bGUgdHlwZT0idGV4dC9jc3MiPgoJLnN0MHtmaWxsOnVybCgjU1ZHSURfMV8pO30KCS5zdDF7ZmlsbC1ydWxlOmV2ZW5vZGQ7Y2xpcC1ydWxlOmV2ZW5vZGQ7ZmlsbDojRkZGRkZGO2ZpbGwtb3BhY2l0eTo4LjAwMDAwMGUtMDI7fQo8L3N0eWxlPgo8Zz4KCTxsaW5lYXJHcmFkaWVudCBpZD0iU1ZHSURfMV8iIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4MT0iLTY0LjE0MDEiIHkxPSIyNDYuNDQ2MiIgeDI9IjM3NS41NTA3IiB5Mj0iMTUuODY0MiI+CgkJPHN0b3AgIG9mZnNldD0iMC4xNTUzIiBzdHlsZT0ic3RvcC1jb2xvcjojRkY3MzVDIi8+CgkJPHN0b3AgIG9mZnNldD0iMC45MTc0IiBzdHlsZT0ic3RvcC1jb2xvcjojODQzQzA5Ii8+Cgk8L2xpbmVhckdyYWRpZW50PgoJPHBhdGggY2xhc3M9InN0MCIgZD0iTTI4OCwwSDI0QzEzLjcsMCw1LjMsNy43LDQuMSwxNy43djBjMCwwLDAsMCwwLDAuMWMwLDAuMy0wLjEsMC43LTAuMSwxYzAsMC40LDAsMC44LDAsMS4yYzAsMCwwLDAsMCwwdjIyMgoJCWMwLDAuOCwwLDEuNSwwLjEsMi4zdjBjMCwwLjMsMC4xLDAuNSwwLjEsMC44YzAsMC4zLDAuMSwwLjYsMC4yLDAuOWMwLjEsMC4zLDAuMSwwLjcsMC4yLDFjMC4zLDEuMiwwLjcsMi40LDEuMiwzLjUKCQljMC4xLDAuMiwwLjIsMC4zLDAuMiwwLjVjMC4xLDAuMiwwLjIsMC40LDAuMywwLjZjMC4yLDAuMywwLjMsMC42LDAuNSwwLjhjMC4yLDAuMywwLjMsMC41LDAuNSwwLjhjMC4yLDAuMiwwLjMsMC40LDAuNSwwLjcKCQljMC4zLDAuNSwwLjcsMC45LDEsMS4zYzAuMSwwLjIsMC4zLDAuMywwLjQsMC41YzEuMiwxLjMsMi43LDIuNSw0LjMsMy41YzAuMywwLjIsMC41LDAuMywwLjgsMC41YzAuMiwwLjEsMC40LDAuMiwwLjYsMC4zCgkJYzAuMiwwLjEsMC40LDAuMiwwLjUsMC4zYzAuMiwwLjEsMC4zLDAuMSwwLjUsMC4yYzAuMSwwLDAuMSwwLDAuMiwwLjFjMC4yLDAuMSwwLjQsMC4yLDAuNywwLjNjMC4xLDAsMC4yLDAuMSwwLjMsMC4xCgkJYzAuMiwwLjEsMC40LDAuMSwwLjYsMC4yYzAuNCwwLjEsMC44LDAuMiwxLjEsMC4zYzAuMywwLjEsMC42LDAuMiwwLjksMC4yYzAuMiwwLDAuNSwwLjEsMC44LDAuMWMwLjIsMCwwLjQsMC4xLDAuNywwLjEKCQljMC4yLDAsMC41LDAuMSwwLjcsMC4xYzAuMywwLDAuNiwwLDAuOSwwLjFjMC4zLDAsMC43LDAsMSwwaDI2NGMxMSwwLDIwLTksMjAtMjBWMjBDMzA4LDksMjk5LDAsMjg4LDB6Ii8+Cgk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNMzA3LDIxNWMtMTMuNC0yOS41LTQyLTU3LjgtOTEuNC04MC45Yy0yNS42LTExLjktNTYuOC0yMi41LTk0LjQtMzFDNjguNiw5MS4yLDI4LjgsNzguOSw0LjEsNjIuMwoJCWMwLDAtMC4xLTAuMS0wLjEtMC4xVjI0MmMwLDAuOCwwLDEuNSwwLjEsMi4zdjBjMCwwLjMsMC4xLDAuNSwwLjEsMC44YzAsMC4zLDAuMSwwLjYsMC4yLDAuOWMwLjEsMC4zLDAuMSwwLjcsMC4yLDEKCQljMC4zLDEuMiwwLjcsMi40LDEuMiwzLjVjMC4xLDAuMiwwLjIsMC4zLDAuMiwwLjVjMC4xLDAuMiwwLjIsMC40LDAuMywwLjZjMC4yLDAuMywwLjMsMC42LDAuNSwwLjhjMC4yLDAuMywwLjMsMC41LDAuNSwwLjgKCQljMC4yLDAuMiwwLjMsMC40LDAuNSwwLjdjMC4zLDAuNSwwLjcsMC45LDEsMS4zYzAuMSwwLjIsMC4zLDAuMywwLjQsMC41YzEuMiwxLjMsMi43LDIuNSw0LjMsMy41YzAuMywwLjIsMC41LDAuMywwLjgsMC41CgkJYzAuMiwwLjEsMC40LDAuMiwwLjYsMC4zYzAuMiwwLjEsMC40LDAuMiwwLjUsMC4zYzAuMiwwLjEsMC4zLDAuMSwwLjUsMC4yYzAuMSwwLDAuMSwwLDAuMiwwLjFjMC4yLDAuMSwwLjQsMC4yLDAuNywwLjMKCQljMC4xLDAsMC4yLDAuMSwwLjMsMC4xYzAuMiwwLjEsMC40LDAuMSwwLjYsMC4yYzAuNCwwLjEsMC44LDAuMiwxLjEsMC4zYzAuMywwLjEsMC42LDAuMiwwLjksMC4yYzAuMiwwLDAuNSwwLjEsMC44LDAuMQoJCWMwLjIsMCwwLjQsMC4xLDAuNywwLjFjMC4yLDAsMC41LDAuMSwwLjcsMC4xYzAuMywwLDAuNiwwLDAuOSwwLjFjMC4zLDAsMC43LDAsMSwwaDI2NGMxMSwwLDIwLTksMjAtMjB2LTI0LjcKCQlDMzA3LjcsMjE2LjUsMzA3LjMsMjE1LjgsMzA3LDIxNXogTS0yNC44LDcuN2MwLjEtMS4xLDAuMy0yLjMsMC41LTMuNUMtMjQuNSw1LjQtMjQuNyw2LjUtMjQuOCw3Ljd6Ii8+CjwvZz4KPC9zdmc+"); background-size:cover; background-position:center center; background-repeat:no-repeat; }
+  .p2 .bgm-essentiel { background-image:url(https://img.mailinblue.com/9020115/images/content_library/original/6ae9e2258324be04cf61b87b.png), linear-gradient(90deg,#22508e 0%,#4d3486 30%,#872f87 45%,#a52657 60%,#b0133d 75%,#d41037 88%,#e92355 100%); background-size:cover, 100% 100%; background-position:center center; background-repeat:no-repeat; }
+  .p2 .bgm-excellent { background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSI0IDAgMzA0IDI2MiIgcHJlc2VydmVBc3BlY3RSYXRpbz0ieE1pZFlNaWQgc2xpY2UiPgo8c3R5bGUgdHlwZT0idGV4dC9jc3MiPgoJLnN0MHtmaWxsOnVybCgjU1ZHSURfMV8pO30KCS5zdDF7ZmlsbDojRkZGRkZGO2ZpbGwtb3BhY2l0eTozLjAwMDAwMGUtMDI7fQoJLnN0MntmaWxsLXJ1bGU6ZXZlbm9kZDtjbGlwLXJ1bGU6ZXZlbm9kZDtmaWxsOiNGRkZGRkY7ZmlsbC1vcGFjaXR5OjguMDAwMDAwZS0wMjt9Cjwvc3R5bGU+CjxnPgoJPGxpbmVhckdyYWRpZW50IGlkPSJTVkdJRF8xXyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIHgxPSItNjQuMTM5IiB5MT0iMjQ2LjQ0ODIiIHgyPSIzNzUuNTUxOCIgeTI9IjE1Ljg2NjMiPgoJCTxzdG9wICBvZmZzZXQ9IjAuMTIyMiIgc3R5bGU9InN0b3AtY29sb3I6IzUyQjZGRSIvPgoJCTxzdG9wICBvZmZzZXQ9IjAuODc4OSIgc3R5bGU9InN0b3AtY29sb3I6IzYxNTRGRSIvPgoJPC9saW5lYXJHcmFkaWVudD4KCTxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik0zMDgsMjB2MjIyYzAsMTEtOSwyMC0yMCwyMEgyNGMtMC4zLDAtMC43LDAtMSwwYy0wLjMsMC0wLjYsMC0wLjktMC4xYy0wLjIsMC0wLjUsMC0wLjctMC4xCgkJYy0wLjIsMC0wLjUtMC4xLTAuNy0wLjFjLTAuMywwLTAuNS0wLjEtMC44LTAuMWMtMC4zLTAuMS0wLjYtMC4xLTAuOS0wLjJjLTAuNC0wLjEtMC44LTAuMi0xLjEtMC4zYy0wLjItMC4xLTAuNC0wLjEtMC42LTAuMgoJCWMtMC4xLDAtMC4yLTAuMS0wLjMtMC4xYy0wLjItMC4xLTAuNC0wLjItMC43LTAuM2MtMC4xLDAtMC4xLTAuMS0wLjItMC4xYy0wLjItMC4xLTAuMy0wLjItMC41LTAuMmMtMC4yLTAuMS0wLjQtMC4yLTAuNS0wLjMKCQljLTAuMi0wLjEtMC40LTAuMi0wLjYtMC4zYy0wLjMtMC4xLTAuNi0wLjMtMC44LTAuNWMtMS42LTEtMy0yLjEtNC4zLTMuNWMtMC4xLTAuMi0wLjMtMC4zLTAuNC0wLjVjLTAuNC0wLjQtMC43LTAuOS0xLTEuMwoJCWMtMC4yLTAuMi0wLjMtMC40LTAuNS0wLjdjLTAuMi0wLjMtMC40LTAuNS0wLjUtMC44Yy0wLjItMC4zLTAuMy0wLjYtMC41LTAuOGMtMC4xLTAuMi0wLjItMC40LTAuMy0wLjZjLTAuMS0wLjItMC4yLTAuMy0wLjItMC41CgkJYy0wLjUtMS4xLTAuOS0yLjMtMS4yLTMuNWMtMC4xLTAuMy0wLjItMC43LTAuMi0xYy0wLjEtMC4zLTAuMS0wLjYtMC4yLTAuOWMwLTAuMy0wLjEtMC41LTAuMS0wLjh2MEM0LDI0My41LDQsMjQyLjgsNCwyNDJWMjAKCQljMCwwLDAsMCwwLDBjMC0wLjQsMC0wLjgsMC0xLjJjMC0wLjMsMC0wLjcsMC4xLTFjMCwwLDAsMCwwLTAuMXYwQzUuMiw4LjQsMTIuNiwxLjEsMjEuOCwwLjFDMjIuNSwwLDIzLjMsMCwyNCwwaDI2NAoJCUMyOTksMCwzMDgsOSwzMDgsMjB6Ii8+Cgk8Zz4KCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNMzA4LDIwdjIyMmMwLDExLTksMjAtMjAsMjBIMjRjLTAuMywwLTAuNywwLTEsMGMtMC4zLDAtMC42LDAtMC45LTAuMWMtMC4yLDAtMC41LDAtMC43LTAuMQoJCQljLTAuMiwwLTAuNS0wLjEtMC43LTAuMWMtMC4zLDAtMC41LTAuMS0wLjgtMC4xYy0wLjMtMC4xLTAuNi0wLjEtMC45LTAuMmMtMC40LTAuMS0wLjgtMC4yLTEuMS0wLjNjLTAuMi0wLjEtMC40LTAuMS0wLjYtMC4yCgkJCWMtMC4xLDAtMC4yLTAuMS0wLjMtMC4xYy0wLjItMC4xLTAuNC0wLjItMC43LTAuM2MtMC4xLDAtMC4xLTAuMS0wLjItMC4xYy0wLjItMC4xLTAuMy0wLjItMC41LTAuMmMtMC4yLTAuMS0wLjQtMC4yLTAuNS0wLjMKCQkJYy0wLjItMC4xLTAuNC0wLjItMC42LTAuM2MtMC4zLTAuMS0wLjYtMC4zLTAuOC0wLjVjLTEuNi0xLTMtMi4xLTQuMy0zLjVjLTAuMS0wLjItMC4zLTAuMy0wLjQtMC41Yy0wLjQtMC40LTAuNy0wLjktMS0xLjMKCQkJYy0wLjItMC4yLTAuMy0wLjQtMC41LTAuN2MtMC4yLTAuMy0wLjQtMC41LTAuNS0wLjhjLTAuMi0wLjMtMC4zLTAuNi0wLjUtMC44Yy0wLjEtMC4yLTAuMi0wLjQtMC4zLTAuNmMtMC4xLTAuMi0wLjItMC4zLTAuMi0wLjUKCQkJYy0wLjUtMS4xLTAuOS0yLjMtMS4yLTMuNWMtMC4xLTAuMy0wLjItMC43LTAuMi0xYy0wLjEtMC4zLTAuMS0wLjYtMC4yLTAuOWMwLTAuMy0wLjEtMC41LTAuMS0wLjh2MEM0LDI0My41LDQsMjQyLjgsNCwyNDJWMjAKCQkJYzAsMCwwLDAsMCwwYzAtMC40LDAtMC44LDAtMS4yYzAtMC4zLDAtMC43LDAuMS0xYzAsMCwwLDAsMC0wLjF2MEM1LjIsOC40LDEyLjYsMS4xLDIxLjgsMC4xQzIyLjUsMCwyMy4zLDAsMjQsMGgyNjQKCQkJQzI5OSwwLDMwOCw5LDMwOCwyMHoiLz4KCTwvZz4KCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik0zMDgsMjA0LjZWMjQyYzAsMTEtOSwyMC0yMCwyMEgyNGMtMC4zLDAtMC43LDAtMSwwYy0wLjMsMC0wLjYsMC0wLjktMC4xYy0wLjIsMC0wLjUsMC0wLjctMC4xCgkJYy0wLjIsMC0wLjUtMC4xLTAuNy0wLjFjLTAuMywwLTAuNS0wLjEtMC44LTAuMWMtMC4zLTAuMS0wLjYtMC4xLTAuOS0wLjJjLTAuNC0wLjEtMC44LTAuMi0xLjEtMC4zYy0wLjItMC4xLTAuNC0wLjEtMC42LTAuMgoJCWMtMC4xLDAtMC4yLTAuMS0wLjMtMC4xYy0wLjItMC4xLTAuNC0wLjItMC43LTAuM2MtMC4xLDAtMC4xLTAuMS0wLjItMC4xYy0wLjItMC4xLTAuMy0wLjItMC41LTAuMmMtMC4yLTAuMS0wLjQtMC4yLTAuNS0wLjMKCQljLTAuMi0wLjEtMC40LTAuMi0wLjYtMC4zYy0wLjMtMC4xLTAuNi0wLjMtMC44LTAuNWMtMS42LTEtMy0yLjEtNC4zLTMuNWMtMC4xLTAuMi0wLjMtMC4zLTAuNC0wLjVjLTAuNC0wLjQtMC43LTAuOS0xLTEuMwoJCWMtMC4yLTAuMi0wLjMtMC40LTAuNS0wLjdjLTAuMi0wLjMtMC40LTAuNS0wLjUtMC44Yy0wLjItMC4zLTAuMy0wLjYtMC41LTAuOGMtMC4xLTAuMi0wLjItMC40LTAuMy0wLjZjLTAuMS0wLjItMC4yLTAuMy0wLjItMC41CgkJYy0wLjUtMS4xLTAuOS0yLjMtMS4yLTMuNWMtMC4xLTAuMy0wLjItMC43LTAuMi0xYy0wLjEtMC4zLTAuMS0wLjYtMC4yLTAuOWMwLTAuMy0wLjEtMC41LTAuMS0wLjh2MEM0LDI0My41LDQsMjQyLjgsNCwyNDJWMjAKCQljMCwwLDAsMCwwLDBjMC0wLjQsMC0wLjgsMC0xLjJjMC0wLjMsMC0wLjcsMC4xLTFjMCwwLDAsMCwwLTAuMXYwQzUuMiw4LjQsMTIuNiwxLjEsMjEuOCwwLjFDMjIuNSwwLDIzLjMsMCwyNCwwaDQxLjcKCQljMjMsMjIuMiwzMi42LDU2LjQsNDIuMSw4OS44YzEsMy43LDIuMSw3LjMsMy4xLDEwLjljMTQuMSw0OSwzMC45LDkzLjEsOTIuNiw5MC41YzQyLTEuNyw3My41LDIuMiw5Ni4xLDEwCgkJQzMwMi41LDIwMi4zLDMwNS4zLDIwMy40LDMwOCwyMDQuNnoiLz4KCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik0zMDgsMjI5LjJWMjQyYzAsMTEtOSwyMC0yMCwyMEgyNGMtMC4zLDAtMC43LDAtMSwwYy0wLjMsMC0wLjYsMC0wLjktMC4xYy0wLjIsMC0wLjUsMC0wLjctMC4xCgkJYy0wLjIsMC0wLjUtMC4xLTAuNy0wLjFjLTAuMywwLTAuNS0wLjEtMC44LTAuMWMtMC4zLTAuMS0wLjYtMC4xLTAuOS0wLjJjLTAuNC0wLjEtMC44LTAuMi0xLjEtMC4zYy0wLjItMC4xLTAuNC0wLjEtMC42LTAuMgoJCWMtMC4xLDAtMC4yLTAuMS0wLjMtMC4xYy0wLjItMC4xLTAuNC0wLjItMC43LTAuM2MtMC4xLDAtMC4xLTAuMS0wLjItMC4xYy0wLjItMC4xLTAuMy0wLjItMC41LTAuMmMtMC4yLTAuMS0wLjQtMC4yLTAuNS0wLjMKCQljLTAuMi0wLjEtMC40LTAuMi0wLjYtMC4zYy0wLjMtMC4xLTAuNi0wLjMtMC44LTAuNWMtMS42LTEtMy0yLjEtNC4zLTMuNWMtMC4xLTAuMi0wLjMtMC4zLTAuNC0wLjVjLTAuNC0wLjQtMC43LTAuOS0xLTEuMwoJCWMtMC4yLTAuMi0wLjMtMC40LTAuNS0wLjdjLTAuMi0wLjMtMC40LTAuNS0wLjUtMC44Yy0wLjItMC4zLTAuMy0wLjYtMC41LTAuOGMtMC4xLTAuMi0wLjItMC40LTAuMy0wLjZjLTAuMS0wLjItMC4yLTAuMy0wLjItMC41CgkJYy0wLjUtMS4xLTAuOS0yLjMtMS4yLTMuNWMtMC4xLTAuMy0wLjItMC43LTAuMi0xYy0wLjEtMC4zLTAuMS0wLjYtMC4yLTAuOWMwLTAuMy0wLjEtMC41LTAuMS0wLjh2MEM0LDI0My41LDQsMjQyLjgsNCwyNDJWMjAKCQljMCwwLDAsMCwwLDBjMC0wLjQsMC0wLjgsMC0xLjJjMC0wLjMsMC0wLjcsMC4xLTFjMCwwLDAsMCwwLTAuMXYwQzUuMiw4LjQsMTIuNiwxLjEsMjEuOCwwLjFjNDMuNCwxMy42LDU3LjUsNTQuNCw2OS4zLDk1LjgKCQljMC44LDIuOSwxLjcsNS44LDIuNSw4LjdjMTQuMyw1MC43LDI4LjEsOTkuNSw5MS40LDk2LjhDMjUwLjMsMTk4LjcsMjg4LjgsMjEwLjMsMzA4LDIyOS4yeiIvPgo8L2c+Cjwvc3ZnPg=="); background-size:cover; background-position:center center; background-repeat:no-repeat; }
+  .p2 .bgm-vip { background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSI0IDAgMzA0IDI2MiIgcHJlc2VydmVBc3BlY3RSYXRpbz0ieE1pZFlNaWQgc2xpY2UiPgo8c3R5bGUgdHlwZT0idGV4dC9jc3MiPgoJLnN0MHtmaWxsOnVybCgjU1ZHSURfMV8pO30KCS5zdDF7b3BhY2l0eTozLjAwMDAwMGUtMDI7ZmlsbDojRkZGRkZGO30KCS5zdDJ7ZmlsbC1ydWxlOmV2ZW5vZGQ7Y2xpcC1ydWxlOmV2ZW5vZGQ7ZmlsbDojRkZGRkZGO2ZpbGwtb3BhY2l0eTo4LjAwMDAwMGUtMDI7fQoJLnN0M3tmaWxsLXJ1bGU6ZXZlbm9kZDtjbGlwLXJ1bGU6ZXZlbm9kZDtmaWxsOiNGRkZGRkY7ZmlsbC1vcGFjaXR5OjYuMDAwMDAwZS0wMjt9Cgkuc3Q0e2ZpbGw6dXJsKCNTVkdJRF8yXyk7fQoJLnN0NXtmaWxsOiNGRkZGRkY7ZmlsbC1vcGFjaXR5OjMuMDAwMDAwZS0wMjt9Cgkuc3Q2e2ZpbGw6dXJsKCNTVkdJRF8zXyk7c3Ryb2tlOiMwMDAwMDA7c3Ryb2tlLXdpZHRoOjAuNzA4NztzdHJva2UtbWl0ZXJsaW1pdDoxMDt9Cjwvc3R5bGU+CjxnPgoJPGxpbmVhckdyYWRpZW50IGlkPSJTVkdJRF8xXyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIHgxPSItNjQuMTM2MyIgeTE9IjI0Ni40NTMzIiB4Mj0iMzc1LjU1NDUiIHkyPSIxNS44NzEzIj4KCQk8c3RvcCAgb2Zmc2V0PSIwLjEyMjIiIHN0eWxlPSJzdG9wLWNvbG9yOiM1MkI2RkUiLz4KCQk8c3RvcCAgb2Zmc2V0PSIwLjg3ODkiIHN0eWxlPSJzdG9wLWNvbG9yOiM2MTU0RkUiLz4KCTwvbGluZWFyR3JhZGllbnQ+Cgk8cGF0aCBjbGFzcz0ic3QwIiBkPSJNMzA4LDIwdjIyMmMwLDExLTksMjAtMjAsMjBIMjRjLTAuMywwLTAuNywwLTEsMGMtMC4zLDAtMC42LDAtMC45LTAuMWMtMC4yLDAtMC41LDAtMC43LTAuMQoJCWMtMC4yLDAtMC41LTAuMS0wLjctMC4xYy0wLjMsMC0wLjUtMC4xLTAuOC0wLjFjLTAuMy0wLjEtMC42LTAuMS0wLjktMC4yYy0wLjQtMC4xLTAuOC0wLjItMS4xLTAuM2MtMC4yLTAuMS0wLjQtMC4xLTAuNi0wLjIKCQljLTAuMSwwLTAuMi0wLjEtMC4zLTAuMWMtMC4yLTAuMS0wLjQtMC4yLTAuNy0wLjNjLTAuMSwwLTAuMS0wLjEtMC4yLTAuMWMtMC4yLTAuMS0wLjMtMC4yLTAuNS0wLjJjLTAuMi0wLjEtMC40LTAuMi0wLjUtMC4zCgkJYy0wLjItMC4xLTAuNC0wLjItMC42LTAuM2MtMC4zLTAuMS0wLjYtMC4zLTAuOC0wLjVjLTEuNi0xLTMtMi4xLTQuMy0zLjVjLTAuMS0wLjItMC4zLTAuMy0wLjQtMC41Yy0wLjQtMC40LTAuNy0wLjktMS0xLjMKCQljLTAuMi0wLjItMC4zLTAuNC0wLjUtMC43Yy0wLjItMC4zLTAuNC0wLjUtMC41LTAuOGMtMC4yLTAuMy0wLjMtMC42LTAuNS0wLjhjLTAuMS0wLjItMC4yLTAuNC0wLjMtMC42Yy0wLjEtMC4yLTAuMi0wLjMtMC4yLTAuNQoJCWMtMC41LTEuMS0wLjktMi4zLTEuMi0zLjVjLTAuMS0wLjMtMC4yLTAuNy0wLjItMWMtMC4xLTAuMy0wLjEtMC42LTAuMi0wLjljMC0wLjMtMC4xLTAuNS0wLjEtMC44djBDNCwyNDMuNSw0LDI0Mi44LDQsMjQyVjIwCgkJYzAsMCwwLDAsMCwwYzAtMC40LDAtMC44LDAtMS4yYzAtMC4zLDAtMC43LDAuMS0xYzAsMCwwLDAsMC0wLjF2MEM0LjksMTAuOCw5LjMsNC45LDE1LjMsMmMyLTEsNC4yLTEuNiw2LjUtMS45CgkJQzIyLjUsMCwyMy4zLDAsMjQsMGgyNjRDMjk5LDAsMzA4LDksMzA4LDIweiIvPgoJPGc+CgkJPGc+CgkJCTxnPgoJCQkJPHBhdGggY2xhc3M9InN0MSIgZD0iTTMwOCwyMHYyMjJjMCwxMS05LDIwLTIwLDIwSDI0Yy0wLjMsMC0wLjcsMC0xLDBjLTAuMywwLTAuNiwwLTAuOS0wLjFjLTAuMiwwLTAuNSwwLTAuNy0wLjEKCQkJCQljLTAuMiwwLTAuNS0wLjEtMC43LTAuMWMtMC4zLDAtMC41LTAuMS0wLjgtMC4xYy0wLjMtMC4xLTAuNi0wLjEtMC45LTAuMmMtMC40LTAuMS0wLjgtMC4yLTEuMS0wLjNjLTAuMi0wLjEtMC40LTAuMS0wLjYtMC4yCgkJCQkJYy0wLjEsMC0wLjItMC4xLTAuMy0wLjFjLTAuMi0wLjEtMC40LTAuMi0wLjctMC4zYy0wLjEsMC0wLjEtMC4xLTAuMi0wLjFjLTAuMi0wLjEtMC4zLTAuMi0wLjUtMC4yYy0wLjItMC4xLTAuNC0wLjItMC41LTAuMwoJCQkJCWMtMC4yLTAuMS0wLjQtMC4yLTAuNi0wLjNjLTAuMy0wLjEtMC42LTAuMy0wLjgtMC41Yy0xLjYtMS0zLTIuMS00LjMtMy41Yy0wLjEtMC4yLTAuMy0wLjMtMC40LTAuNWMtMC40LTAuNC0wLjctMC45LTEtMS4zCgkJCQkJYy0wLjItMC4yLTAuMy0wLjQtMC41LTAuN2MtMC4yLTAuMy0wLjQtMC41LTAuNS0wLjhjLTAuMi0wLjMtMC4zLTAuNi0wLjUtMC44Yy0wLjEtMC4yLTAuMi0wLjQtMC4zLTAuNgoJCQkJCWMtMC4xLTAuMi0wLjItMC4zLTAuMi0wLjVjLTAuNS0xLjEtMC45LTIuMy0xLjItMy41Yy0wLjEtMC4zLTAuMi0wLjctMC4yLTFjLTAuMS0wLjMtMC4xLTAuNi0wLjItMC45YzAtMC4zLTAuMS0wLjUtMC4xLTAuOHYwCgkJCQkJQzQsMjQzLjUsNCwyNDIuOCw0LDI0MlYyMGMwLDAsMCwwLDAsMGMwLTAuNCwwLTAuOCwwLTEuMmMwLTAuMywwLTAuNywwLjEtMWMwLDAsMCwwLDAtMC4xdjBDNC45LDEwLjgsOS4zLDQuOSwxNS4zLDIKCQkJCQljMi0xLDQuMi0xLjYsNi41LTEuOUMyMi41LDAsMjMuMywwLDI0LDBoMjY0QzI5OSwwLDMwOCw5LDMwOCwyMHoiLz4KCQkJPC9nPgoJCTwvZz4KCTwvZz4KCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik0zMDgsMjA0LjZWMjQyYzAsMTEtOSwyMC0yMCwyMEgyNGMtMC4zLDAtMC43LDAtMSwwYy0wLjMsMC0wLjYsMC0wLjktMC4xYy0wLjIsMC0wLjUsMC0wLjctMC4xCgkJYy0wLjIsMC0wLjUtMC4xLTAuNy0wLjFjLTAuMywwLTAuNS0wLjEtMC44LTAuMWMtMC4zLTAuMS0wLjYtMC4xLTAuOS0wLjJjLTAuNC0wLjEtMC44LTAuMi0xLjEtMC4zYy0wLjItMC4xLTAuNC0wLjEtMC42LTAuMgoJCWMtMC4xLDAtMC4yLTAuMS0wLjMtMC4xYy0wLjItMC4xLTAuNC0wLjItMC43LTAuM2MtMC4xLDAtMC4xLTAuMS0wLjItMC4xYy0wLjItMC4xLTAuMy0wLjItMC41LTAuMmMtMC4yLTAuMS0wLjQtMC4yLTAuNS0wLjMKCQljLTAuMi0wLjEtMC40LTAuMi0wLjYtMC4zYy0wLjMtMC4xLTAuNi0wLjMtMC44LTAuNWMtMS42LTEtMy0yLjEtNC4zLTMuNWMtMC4xLTAuMi0wLjMtMC4zLTAuNC0wLjVjLTAuNC0wLjQtMC43LTAuOS0xLTEuMwoJCWMtMC4yLTAuMi0wLjMtMC40LTAuNS0wLjdjLTAuMi0wLjMtMC40LTAuNS0wLjUtMC44Yy0wLjItMC4zLTAuMy0wLjYtMC41LTAuOGMtMC4xLTAuMi0wLjItMC40LTAuMy0wLjZjLTAuMS0wLjItMC4yLTAuMy0wLjItMC41CgkJYy0wLjUtMS4xLTAuOS0yLjMtMS4yLTMuNWMtMC4xLTAuMy0wLjItMC43LTAuMi0xYy0wLjEtMC4zLTAuMS0wLjYtMC4yLTAuOWMwLTAuMy0wLjEtMC41LTAuMS0wLjh2MEM0LDI0My41LDQsMjQyLjgsNCwyNDJWMjAKCQljMCwwLDAsMCwwLDBjMC0wLjQsMC0wLjgsMC0xLjJjMC0wLjMsMC0wLjcsMC4xLTFjMCwwLDAsMCwwLTAuMXYwQzQuOSwxMC44LDkuMyw0LjksMTUuMywyYzItMSw0LjItMS42LDYuNS0xLjkKCQlDMjIuNSwwLDIzLjMsMCwyNCwwaDQxLjdjNS4yLDUuMSw5LjgsMTAuOCwxMy44LDE2LjljMTMuNiwyMC45LDIxLDQ3LjEsMjguMyw3Mi45YzEsMy43LDIuMSw3LjMsMy4xLDEwLjkKCQljMTQuMSw0OSwzMC45LDkzLjEsOTIuNiw5MC41YzI5LjYtMS4yLDUzLjksMC4zLDczLjYsNC4xYzMsMC42LDUuOCwxLjIsOC42LDEuOWM1LDEuMiw5LjYsMi42LDEzLjksNC4xCgkJQzMwMi41LDIwMi4zLDMwNS4zLDIwMy40LDMwOCwyMDQuNnoiLz4KCTxwYXRoIGNsYXNzPSJzdDMiIGQ9Ik0zMDgsMjI5LjJWMjQyYzAsMTEtOSwyMC0yMCwyMEgyNGMtMC4zLDAtMC43LDAtMSwwYy0wLjMsMC0wLjYsMC0wLjktMC4xYy0wLjIsMC0wLjUsMC0wLjctMC4xCgkJYy0wLjIsMC0wLjUtMC4xLTAuNy0wLjFjLTAuMywwLTAuNS0wLjEtMC44LTAuMWMtMC4zLTAuMS0wLjYtMC4xLTAuOS0wLjJjLTAuNC0wLjEtMC44LTAuMi0xLjEtMC4zYy0wLjItMC4xLTAuNC0wLjEtMC42LTAuMgoJCWMtMC4xLDAtMC4yLTAuMS0wLjMtMC4xYy0wLjItMC4xLTAuNC0wLjItMC43LTAuM2MtMC4xLDAtMC4xLTAuMS0wLjItMC4xYy0wLjItMC4xLTAuMy0wLjItMC41LTAuMmMtMC4yLTAuMS0wLjQtMC4yLTAuNS0wLjMKCQljLTAuMi0wLjEtMC40LTAuMi0wLjYtMC4zYy0wLjMtMC4xLTAuNi0wLjMtMC44LTAuNWMtMS42LTEtMy0yLjEtNC4zLTMuNWMtMC4xLTAuMi0wLjMtMC4zLTAuNC0wLjVjLTAuNC0wLjQtMC43LTAuOS0xLTEuMwoJCWMtMC4yLTAuMi0wLjMtMC40LTAuNS0wLjdjLTAuMi0wLjMtMC40LTAuNS0wLjUtMC44Yy0wLjItMC4zLTAuMy0wLjYtMC41LTAuOGMtMC4xLTAuMi0wLjItMC40LTAuMy0wLjZjLTAuMS0wLjItMC4yLTAuMy0wLjItMC41CgkJYy0wLjUtMS4xLTAuOS0yLjMtMS4yLTMuNWMtMC4xLTAuMy0wLjItMC43LTAuMi0xYy0wLjEtMC4zLTAuMS0wLjYtMC4yLTAuOWMwLTAuMy0wLjEtMC41LTAuMS0wLjh2MEM0LDI0My41LDQsMjQyLjgsNCwyNDJWMjAKCQljMCwwLDAsMCwwLDBjMC0wLjQsMC0wLjgsMC0xLjJjMC0wLjMsMC0wLjcsMC4xLTFjMCwwLDAsMCwwLTAuMXYwQzQuOSwxMC44LDkuMyw0LjksMTUuMywyYzItMSw0LjItMS42LDYuNS0xLjkKCQljNS43LDEuOCwxMC45LDQsMTUuNiw2LjdDNjguOSwyNC41LDgwLjksNjAsOTEuMiw5NS45YzAuOCwyLjksMS43LDUuOCwyLjUsOC43YzE0LjMsNTAuNywyOC4xLDk5LjUsOTEuNCw5Ni44CgkJYzQwLjMtMS43LDcwLjMsMi4xLDkyLDkuN2MzLDEuMSw1LjksMi4yLDguNiwzLjRDMjk0LjksMjE4LjYsMzAyLjMsMjIzLjYsMzA4LDIyOS4yeiIvPgo8L2c+CjxnPgoJPGxpbmVhckdyYWRpZW50IGlkPSJTVkdJRF8yXyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIHgxPSItMTE2LjEyNjkiIHkxPSIyNzMuNzE4MiIgeDI9IjQzMC4xMjk3IiB5Mj0iLTEyLjc0ODkiPgoJCTxzdG9wICBvZmZzZXQ9IjAuMTE5NCIgc3R5bGU9InN0b3AtY29sb3I6IzI4MjgyOCIvPgoJCTxzdG9wICBvZmZzZXQ9IjAuODQzMyIgc3R5bGU9InN0b3AtY29sb3I6IzBCMEIwQiIvPgoJPC9saW5lYXJHcmFkaWVudD4KCTxwYXRoIGNsYXNzPSJzdDQiIGQ9Ik0zMDgsMjB2MjIyYzAsMTEtOSwyMC0yMCwyMEgyNGMtMC4zLDAtMC43LDAtMSwwYy0wLjMsMC0wLjYsMC0wLjktMC4xYy0wLjIsMC0wLjUsMC0wLjctMC4xCgkJYy0wLjIsMC0wLjUtMC4xLTAuNy0wLjFjLTAuMywwLTAuNS0wLjEtMC44LTAuMWMtMC4zLTAuMS0wLjYtMC4xLTAuOS0wLjJjLTAuNC0wLjEtMC44LTAuMi0xLjEtMC4zYy0wLjItMC4xLTAuNC0wLjEtMC42LTAuMgoJCWMtMC4xLDAtMC4yLTAuMS0wLjMtMC4xYy0wLjItMC4xLTAuNC0wLjItMC43LTAuM2MtMC4xLDAtMC4xLTAuMS0wLjItMC4xYy0wLjItMC4xLTAuMy0wLjItMC41LTAuMmMtMC4yLTAuMS0wLjQtMC4yLTAuNS0wLjMKCQljLTAuMi0wLjEtMC40LTAuMi0wLjYtMC4zYy0wLjMtMC4xLTAuNi0wLjMtMC44LTAuNWMtMS42LTEtMy0yLjEtNC4zLTMuNWMtMC4xLTAuMi0wLjMtMC4zLTAuNC0wLjVjLTAuNC0wLjQtMC43LTAuOS0xLTEuMwoJCWMtMC4yLTAuMi0wLjMtMC40LTAuNS0wLjdjLTAuMi0wLjMtMC40LTAuNS0wLjUtMC44Yy0wLjItMC4zLTAuMy0wLjYtMC41LTAuOGMtMC4xLTAuMi0wLjItMC40LTAuMy0wLjZjLTAuMS0wLjItMC4yLTAuMy0wLjItMC41CgkJYy0wLjUtMS4xLTAuOS0yLjMtMS4yLTMuNWMtMC4xLTAuMy0wLjItMC43LTAuMi0xYy0wLjEtMC4zLTAuMS0wLjYtMC4yLTAuOWMwLTAuMy0wLjEtMC41LTAuMS0wLjh2MEM0LDI0My41LDQsMjQyLjgsNCwyNDJWMjAKCQljMCwwLDAsMCwwLDBjMC0wLjQsMC0wLjgsMC0xLjJjMC0wLjMsMC0wLjcsMC4xLTFjMCwwLDAsMCwwLTAuMXYwQzQuOSwxMC44LDkuMyw0LjksMTUuMywyYzItMSw0LjItMS42LDYuNS0xLjkKCQlDMjIuNSwwLDIzLjMsMCwyNCwwaDI2NEMyOTksMCwzMDgsOSwzMDgsMjB6Ii8+Cgk8Zz4KCQk8cGF0aCBjbGFzcz0ic3Q1IiBkPSJNMzA4LDIwdjIyMmMwLDExLTksMjAtMjAsMjBIMjRjLTAuMywwLTAuNywwLTEsMGMtMC4zLDAtMC42LDAtMC45LTAuMWMtMC4yLDAtMC41LDAtMC43LTAuMQoJCQljLTAuMiwwLTAuNS0wLjEtMC43LTAuMWMtMC4zLDAtMC41LTAuMS0wLjgtMC4xYy0wLjMtMC4xLTAuNi0wLjEtMC45LTAuMmMtMC40LTAuMS0wLjgtMC4yLTEuMS0wLjNjLTAuMi0wLjEtMC40LTAuMS0wLjYtMC4yCgkJCWMtMC4xLDAtMC4yLTAuMS0wLjMtMC4xYy0wLjItMC4xLTAuNC0wLjItMC43LTAuM2MtMC4xLDAtMC4xLTAuMS0wLjItMC4xYy0wLjItMC4xLTAuMy0wLjItMC41LTAuMmMtMC4yLTAuMS0wLjQtMC4yLTAuNS0wLjMKCQkJYy0wLjItMC4xLTAuNC0wLjItMC42LTAuM2MtMC4zLTAuMS0wLjYtMC4zLTAuOC0wLjVjLTEuNi0xLTMtMi4xLTQuMy0zLjVjLTAuMS0wLjItMC4zLTAuMy0wLjQtMC41Yy0wLjQtMC40LTAuNy0wLjktMS0xLjMKCQkJYy0wLjItMC4yLTAuMy0wLjQtMC41LTAuN2MtMC4yLTAuMy0wLjQtMC41LTAuNS0wLjhjLTAuMi0wLjMtMC4zLTAuNi0wLjUtMC44Yy0wLjEtMC4yLTAuMi0wLjQtMC4zLTAuNmMtMC4xLTAuMi0wLjItMC4zLTAuMi0wLjUKCQkJYy0wLjUtMS4xLTAuOS0yLjMtMS4yLTMuNWMtMC4xLTAuMy0wLjItMC43LTAuMi0xYy0wLjEtMC4zLTAuMS0wLjYtMC4yLTAuOWMwLTAuMy0wLjEtMC41LTAuMS0wLjh2MEM0LDI0My41LDQsMjQyLjgsNCwyNDJWMjAKCQkJYzAsMCwwLDAsMCwwYzAtMC40LDAtMC44LDAtMS4yYzAtMC4zLDAtMC43LDAuMS0xYzAsMCwwLDAsMC0wLjF2MEM0LjksMTAuOCw5LjMsNC45LDE1LjMsMmMyLTEsNC4yLTEuNiw2LjUtMS45CgkJCUMyMi41LDAsMjMuMywwLDI0LDBoMjY0QzI5OSwwLDMwOCw5LDMwOCwyMHoiLz4KCTwvZz4KCTxwYXRoIGNsYXNzPSJzdDMiIGQ9Ik0zMDgsMTEzLjJWMjQyYzAsMTEtOSwyMC0yMCwyMEgyNGMtMC4zLDAtMC43LDAtMSwwYy0wLjMsMC0wLjYsMC0wLjktMC4xYy0wLjIsMC0wLjUsMC0wLjctMC4xCgkJYy0wLjIsMC0wLjUtMC4xLTAuNy0wLjFjLTAuMywwLTAuNS0wLjEtMC44LTAuMWMtMC4zLTAuMS0wLjYtMC4xLTAuOS0wLjJjLTAuNC0wLjEtMC44LTAuMi0xLjEtMC4zYy0wLjItMC4xLTAuNC0wLjEtMC42LTAuMgoJCWMtMC4xLDAtMC4yLTAuMS0wLjMtMC4xYy0wLjItMC4xLTAuNC0wLjItMC43LTAuM2MtMC4xLDAtMC4xLTAuMS0wLjItMC4xYy0wLjItMC4xLTAuMy0wLjItMC41LTAuMmMtMC4yLTAuMS0wLjQtMC4yLTAuNS0wLjMKCQljLTAuMi0wLjEtMC40LTAuMi0wLjYtMC4zYy0wLjMtMC4xLTAuNi0wLjMtMC44LTAuNWMtMS42LTEtMy0yLjEtNC4zLTMuNWMtMC4xLTAuMi0wLjMtMC4zLTAuNC0wLjVjLTAuNC0wLjQtMC43LTAuOS0xLTEuMwoJCWMtMC4yLTAuMi0wLjMtMC40LTAuNS0wLjdjLTAuMi0wLjMtMC40LTAuNS0wLjUtMC44Yy0wLjItMC4zLTAuMy0wLjYtMC41LTAuOGMtMC4xLTAuMi0wLjItMC40LTAuMy0wLjZjLTAuMS0wLjItMC4yLTAuMy0wLjItMC41CgkJYy0wLjUtMS4xLTAuOS0yLjMtMS4yLTMuNWMtMC4xLTAuMy0wLjItMC43LTAuMi0xYy0wLjEtMC4zLTAuMS0wLjYtMC4yLTAuOWMwLTAuMy0wLjEtMC41LTAuMS0wLjh2MEM0LDI0My41LDQsMjQyLjgsNCwyNDJWMjAKCQljMCwwLDAsMCwwLDBjMC0wLjQsMC0wLjgsMC0xLjJjMC0wLjMsMC0wLjcsMC4xLTFjMCwwLDAsMCwwLTAuMXYwQzQuOSwxMC44LDkuMyw0LjksMTUuMywyYzcuNSwxLjYsMTQuOSwzLjIsMjIuMSw0LjgKCQlDNTIsMTAuMSw2NiwxMy41LDc5LjUsMTdjODcuMSwyMi41LDE1MSw0OC41LDE5Ny42LDc2YzIuOSwxLjcsNS44LDMuNSw4LjYsNS4yQzI5My42LDEwMy4xLDMwMS4xLDEwOC4xLDMwOCwxMTMuMnoiLz4KPC9nPgo8bGluZWFyR3JhZGllbnQgaWQ9IlNWR0lEXzNfIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeDE9IjIyOS4wOTc5IiB5MT0iMjAuNjc4MSIgeDI9IjM2OC40MDg4IiB5Mj0iMzE0Ljg0MjciPgoJPHN0b3AgIG9mZnNldD0iMCIgc3R5bGU9InN0b3AtY29sb3I6I0IwNzcxRCIvPgoJPHN0b3AgIG9mZnNldD0iMC4xNDg3IiBzdHlsZT0ic3RvcC1jb2xvcjojRkZGRkZGIi8+Cgk8c3RvcCAgb2Zmc2V0PSIwLjE1OTQiIHN0eWxlPSJzdG9wLWNvbG9yOiNERUMxNTYiLz4KCTxzdG9wICBvZmZzZXQ9IjAuMjcwOSIgc3R5bGU9InN0b3AtY29sb3I6IzU3M0QxMSIvPgoJPHN0b3AgIG9mZnNldD0iMC4zMjEyIiBzdHlsZT0ic3RvcC1jb2xvcjojRkZGRkZGIi8+Cgk8c3RvcCAgb2Zmc2V0PSIwLjQwNSIgc3R5bGU9InN0b3AtY29sb3I6I0IzOTYzRiIvPgoJPHN0b3AgIG9mZnNldD0iMC40NzYxIiBzdHlsZT0ic3RvcC1jb2xvcjojRUVDQTU3Ii8+Cgk8c3RvcCAgb2Zmc2V0PSIwLjU2NjUiIHN0eWxlPSJzdG9wLWNvbG9yOiNGNEUxNjkiLz4KCTxzdG9wICBvZmZzZXQ9IjAuNjgwMiIgc3R5bGU9InN0b3AtY29sb3I6I0E1OTc3RiIvPgoJPHN0b3AgIG9mZnNldD0iMC43NDk4IiBzdHlsZT0ic3RvcC1jb2xvcjojRjBEMTVEIi8+Cgk8c3RvcCAgb2Zmc2V0PSIwLjgxMjgiIHN0eWxlPSJzdG9wLWNvbG9yOiNGRkZGRkYiLz4KPC9saW5lYXJHcmFkaWVudD4KPHJlY3QgeD0iMjc3IiB5PSIwIiBjbGFzcz0ic3Q2IiB3aWR0aD0iOC42IiBoZWlnaHQ9IjI2MiIvPgo8L3N2Zz4="); background-size:cover; background-position:center center; background-repeat:no-repeat; }
+  .p2 .bgc-driver { background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSI0IDAgMzM1IDE4NSIgcHJlc2VydmVBc3BlY3RSYXRpbz0ieE1pZFlNaWQgc2xpY2UiPgo8Zz4KPHJlY3QgeD0iNCIgd2lkdGg9IjMzNSIgaGVpZ2h0PSIxODUiIHJ4PSIyMCIgZmlsbD0idXJsKCNwYWludDBfbGluZWFyXzIzMjVfMTUzODcpIi8+CjxnPgo8cmVjdCB4PSI0IiB3aWR0aD0iMzM1IiBoZWlnaHQ9IjE4NSIgcng9IjIwIiBmaWxsPSJ3aGl0ZSIgZmlsbC1vcGFjaXR5PSIwLjAzIi8+CjwvZz4KPHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBjbGlwLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDIzLjkyNTlWMTY1QzQgMTc2LjA0NiAxMi45NTQzIDE4NSAyNCAxODVIMzA1LjQ2NkMzMTcuMjUxIDE0NC45MjEgMjgwLjQxNCA5OC43MTM0IDEzMy45MyA3NS43MDk5QzUzLjUyMjggNjMuMDgyOCA2Ljg3MDA0IDQ5Ljg3NzIgNCAyMy45MjU5Wk00LjE5MDYgMTcuMjI3NkM0LjI5MDkyIDE2LjUwNDEgNC40Mjk5NSAxNS43OTMgNC42MDU1MiAxNS4wOTY0QzQuNDM5MzYgMTUuODE1NCA0LjMwMTExIDE2LjUyNTggNC4xOTA2IDE3LjIyNzZaIiBmaWxsPSJ3aGl0ZSIgZmlsbC1vcGFjaXR5PSIwLjA4Ii8+Cgo8L2c+CjxkZWZzPgo8ZmlsdGVyIGlkPSJmaWx0ZXIwX2RfMjMyNV8xNTM4NyIgeD0iMCIgeT0iMCIgd2lkdGg9IjM0MyIgaGVpZ2h0PSIxOTMiIGZpbHRlclVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgY29sb3ItaW50ZXJwb2xhdGlvbi1maWx0ZXJzPSJzUkdCIj4KPGZlRmxvb2QgZmxvb2Qtb3BhY2l0eT0iMCIgcmVzdWx0PSJCYWNrZ3JvdW5kSW1hZ2VGaXgiLz4KPGZlQ29sb3JNYXRyaXggaW49IlNvdXJjZUFscGhhIiB0eXBlPSJtYXRyaXgiIHZhbHVlcz0iMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMTI3IDAiIHJlc3VsdD0iaGFyZEFscGhhIi8+CjxmZU9mZnNldCBkeT0iNCIvPgo8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSIyIi8+CjxmZUNvbXBvc2l0ZSBpbjI9ImhhcmRBbHBoYSIgb3BlcmF0b3I9Im91dCIvPgo8ZmVDb2xvck1hdHJpeCB0eXBlPSJtYXRyaXgiIHZhbHVlcz0iMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMC4yNSAwIi8+CjxmZUJsZW5kIG1vZGU9Im5vcm1hbCIgaW4yPSJCYWNrZ3JvdW5kSW1hZ2VGaXgiIHJlc3VsdD0iZWZmZWN0MV9kcm9wU2hhZG93XzIzMjVfMTUzODciLz4KPGZlQmxlbmQgbW9kZT0ibm9ybWFsIiBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJlZmZlY3QxX2Ryb3BTaGFkb3dfMjMyNV8xNTM4NyIgcmVzdWx0PSJzaGFwZSIvPgo8L2ZpbHRlcj4KPGZpbHRlciBpZD0iZmlsdGVyMV9iXzIzMjVfMTUzODciIHg9Ii03NiIgeT0iLTgwIiB3aWR0aD0iNDk1IiBoZWlnaHQ9IjM0NSIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiBjb2xvci1pbnRlcnBvbGF0aW9uLWZpbHRlcnM9InNSR0IiPgo8ZmVGbG9vZCBmbG9vZC1vcGFjaXR5PSIwIiByZXN1bHQ9IkJhY2tncm91bmRJbWFnZUZpeCIvPgo8ZmVHYXVzc2lhbkJsdXIgaW49IkJhY2tncm91bmRJbWFnZUZpeCIgc3RkRGV2aWF0aW9uPSI0MCIvPgo8ZmVDb21wb3NpdGUgaW4yPSJTb3VyY2VBbHBoYSIgb3BlcmF0b3I9ImluIiByZXN1bHQ9ImVmZmVjdDFfYmFja2dyb3VuZEJsdXJfMjMyNV8xNTM4NyIvPgo8ZmVCbGVuZCBtb2RlPSJub3JtYWwiIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9ImVmZmVjdDFfYmFja2dyb3VuZEJsdXJfMjMyNV8xNTM4NyIgcmVzdWx0PSJzaGFwZSIvPgo8L2ZpbHRlcj4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDBfbGluZWFyXzIzMjVfMTUzODciIHgxPSItNDQiIHkxPSItMjAiIHgyPSIzODYiIHkyPSIyMDUuNSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBvZmZzZXQ9IjAuMTU1MzI1IiBzdG9wLWNvbG9yPSIjRkY3MzVDIi8+CjxzdG9wIG9mZnNldD0iMC45MTczOCIgc3RvcC1jb2xvcj0iIzg0M0MwOSIvPgo8L2xpbmVhckdyYWRpZW50Pgo8L2RlZnM+Cjwvc3ZnPg=="); background-size:cover; background-position:center center; background-repeat:no-repeat; }
+  .p2 .bgc-essentiel { background-image:url(https://img.mailinblue.com/9020115/images/content_library/original/6ae9e2258324be04cf61b87b.png), linear-gradient(90deg,#22508e 0%,#4d3486 30%,#872f87 45%,#a52657 60%,#b0133d 75%,#d41037 88%,#e92355 100%); background-size:cover, 100% 100%; background-position:center center; background-repeat:no-repeat; }
+  .p2 .bgc-excellent { background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSI0IDAgMzM1IDE4NSIgcHJlc2VydmVBc3BlY3RSYXRpbz0ieE1pZFlNaWQgc2xpY2UiPgo8Zz4KPHJlY3QgeD0iNC4wMDQ4OCIgd2lkdGg9IjMzNSIgaGVpZ2h0PSIxODUiIHJ4PSIyMCIgZmlsbD0idXJsKCNwYWludDBfbGluZWFyXzIzMjVfMTU0NDcpIi8+CjxnPgo8cmVjdCB4PSI0LjAwNDg4IiB3aWR0aD0iMzM1IiBoZWlnaHQ9IjE4NSIgcng9IjIwIiBmaWxsPSJ3aGl0ZSIgZmlsbC1vcGFjaXR5PSIwLjAzIi8+CjwvZz4KPHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBjbGlwLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xMzcuODY2IDU3Ljg0MzdDMTUxLjc4IDkwLjI5MTYgMTY1LjE0OSAxMjEuNDY3IDIyNi41NjMgMTE5Ljc5MkMyODIuOTE2IDExOC4yNTUgMzE4LjY1OCAxMjMuOTM1IDMzOS4wMDUgMTMzLjc1OFYxNjVDMzM5LjAwNSAxNzYuMDQ2IDMzMC4wNTEgMTg1IDMxOS4wMDUgMTg1SDI0LjAwNDlDMTIuOTU5MiAxODUgNC4wMDQ4OCAxNzYuMDQ2IDQuMDA0ODggMTY1VjIwQzQuMDA0ODggOC45NTQzIDEyLjk1OTIgMCAyNC4wMDQ5IDBIOTMuNzk4NEMxMTguNzgyIDEzLjMzNzMgMTI4LjQ0OSAzNS44ODIxIDEzNy44NjYgNTcuODQzN1oiIGZpbGw9IndoaXRlIiBmaWxsLW9wYWNpdHk9IjAuMDgiLz4KPHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBjbGlwLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yMS4xOTEyIDAuMTk2MzI2QzExLjQ3NzggMS41NjM5NiA0LjAwNDg4IDkuOTA5MjYgNC4wMDQ4OCAyMFYxNjVDNC4wMDQ4OCAxNzYuMDQ2IDEyLjk1OTIgMTg1IDI0LjAwNDkgMTg1SDMxOS4wMDVDMzI2LjY2MSAxODUgMzMzLjMxMiAxODAuNjk4IDMzNi42NzQgMTc0LjM3OUMzNDQuNjE5IDE0Ni41NTEgMzE0LjU4OCAxMjMuMTM0IDIwOS41MDUgMTI2QzE1MC44NjIgMTI3LjU5OSAxMzguMDk3IDk3LjgzMDkgMTI0LjgxMSA2Ni44NDdDMTEwLjQ0MiAzMy4zMzk1IDk1LjQ2NDMgLTEuNTg5NTYgMjEuMTkxMiAwLjE5NjMyNloiIGZpbGw9IndoaXRlIiBmaWxsLW9wYWNpdHk9IjAuMDgiLz4KCjwvZz4KPGRlZnM+CjxmaWx0ZXIgaWQ9ImZpbHRlcjBfZF8yMzI1XzE1NDQ3IiB4PSIwLjAwNDg4MjgxIiB5PSIwIiB3aWR0aD0iMzQzIiBoZWlnaHQ9IjE5MyIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiBjb2xvci1pbnRlcnBvbGF0aW9uLWZpbHRlcnM9InNSR0IiPgo8ZmVGbG9vZCBmbG9vZC1vcGFjaXR5PSIwIiByZXN1bHQ9IkJhY2tncm91bmRJbWFnZUZpeCIvPgo8ZmVDb2xvck1hdHJpeCBpbj0iU291cmNlQWxwaGEiIHR5cGU9Im1hdHJpeCIgdmFsdWVzPSIwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAxMjcgMCIgcmVzdWx0PSJoYXJkQWxwaGEiLz4KPGZlT2Zmc2V0IGR5PSI0Ii8+CjxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjIiLz4KPGZlQ29tcG9zaXRlIGluMj0iaGFyZEFscGhhIiBvcGVyYXRvcj0ib3V0Ii8+CjxmZUNvbG9yTWF0cml4IHR5cGU9Im1hdHJpeCIgdmFsdWVzPSIwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwLjI1IDAiLz4KPGZlQmxlbmQgbW9kZT0ibm9ybWFsIiBpbjI9IkJhY2tncm91bmRJbWFnZUZpeCIgcmVzdWx0PSJlZmZlY3QxX2Ryb3BTaGFkb3dfMjMyNV8xNTQ0NyIvPgo8ZmVCbGVuZCBtb2RlPSJub3JtYWwiIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9ImVmZmVjdDFfZHJvcFNoYWRvd18yMzI1XzE1NDQ3IiByZXN1bHQ9InNoYXBlIi8+CjwvZmlsdGVyPgo8ZmlsdGVyIGlkPSJmaWx0ZXIxX2JfMjMyNV8xNTQ0NyIgeD0iLTc1Ljk5NTEiIHk9Ii04MCIgd2lkdGg9IjQ5NSIgaGVpZ2h0PSIzNDUiIGZpbHRlclVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgY29sb3ItaW50ZXJwb2xhdGlvbi1maWx0ZXJzPSJzUkdCIj4KPGZlRmxvb2QgZmxvb2Qtb3BhY2l0eT0iMCIgcmVzdWx0PSJCYWNrZ3JvdW5kSW1hZ2VGaXgiLz4KPGZlR2F1c3NpYW5CbHVyIGluPSJCYWNrZ3JvdW5kSW1hZ2VGaXgiIHN0ZERldmlhdGlvbj0iNDAiLz4KPGZlQ29tcG9zaXRlIGluMj0iU291cmNlQWxwaGEiIG9wZXJhdG9yPSJpbiIgcmVzdWx0PSJlZmZlY3QxX2JhY2tncm91bmRCbHVyXzIzMjVfMTU0NDciLz4KPGZlQmxlbmQgbW9kZT0ibm9ybWFsIiBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJlZmZlY3QxX2JhY2tncm91bmRCbHVyXzIzMjVfMTU0NDciIHJlc3VsdD0ic2hhcGUiLz4KPC9maWx0ZXI+CjxsaW5lYXJHcmFkaWVudCBpZD0icGFpbnQwX2xpbmVhcl8yMzI1XzE1NDQ3IiB4MT0iLTQzLjk5NTEiIHkxPSItMjAiIHgyPSIzODYuMDA1IiB5Mj0iMjA1LjUiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agb2Zmc2V0PSIwLjEyMjI0NyIgc3RvcC1jb2xvcj0iIzUyQjZGRSIvPgo8c3RvcCBvZmZzZXQ9IjAuODc4OTM1IiBzdG9wLWNvbG9yPSIjNjE1NEZFIi8+CjwvbGluZWFyR3JhZGllbnQ+CjwvZGVmcz4KPC9zdmc+"); background-size:cover; background-position:center center; background-repeat:no-repeat; }
+  .p2 .bgc-vip { background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSI0IDAgMzM1IDE4NSIgcHJlc2VydmVBc3BlY3RSYXRpbz0ieE1pZFlNaWQgc2xpY2UiPgo8Zz4KPHJlY3QgeD0iNCIgd2lkdGg9IjMzNSIgaGVpZ2h0PSIxODUiIHJ4PSIyMCIgZmlsbD0idXJsKCNwYWludDBfbGluZWFyXzIzMjVfMTU0ODEpIi8+CjxnPgo8cmVjdCB4PSI0IiB3aWR0aD0iMzM1IiBoZWlnaHQ9IjE4NSIgcng9IjIwIiBmaWxsPSJ3aGl0ZSIgZmlsbC1vcGFjaXR5PSIwLjAzIi8+CjwvZz4KPHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBjbGlwLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00OC45Nzk4IDBMMjQgMEMxMi45NTQzIDAgNCA4Ljk1NDMgNCAyMFYxNjVDNCAxNzYuMDQ2IDEyLjk1NDMgMTg1IDI0IDE4NUgzMTlDMzI5LjAyNiAxODUgMzM3LjMyOSAxNzcuNjIyIDMzOC43NzcgMTY4QzMzNy4wNCAxMTUuNDY0IDI4Ni40MTggNDIuNDc4NyA0OC45Nzk4IDBaIiBmaWxsPSJ3aGl0ZSIgZmlsbC1vcGFjaXR5PSIwLjA2Ii8+Cgo8L2c+CjxkZWZzPgo8ZmlsdGVyIGlkPSJmaWx0ZXIwX2RfMjMyNV8xNTQ4MSIgeD0iMCIgeT0iMCIgd2lkdGg9IjM0MyIgaGVpZ2h0PSIxOTMiIGZpbHRlclVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgY29sb3ItaW50ZXJwb2xhdGlvbi1maWx0ZXJzPSJzUkdCIj4KPGZlRmxvb2QgZmxvb2Qtb3BhY2l0eT0iMCIgcmVzdWx0PSJCYWNrZ3JvdW5kSW1hZ2VGaXgiLz4KPGZlQ29sb3JNYXRyaXggaW49IlNvdXJjZUFscGhhIiB0eXBlPSJtYXRyaXgiIHZhbHVlcz0iMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMTI3IDAiIHJlc3VsdD0iaGFyZEFscGhhIi8+CjxmZU9mZnNldCBkeT0iNCIvPgo8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSIyIi8+CjxmZUNvbXBvc2l0ZSBpbjI9ImhhcmRBbHBoYSIgb3BlcmF0b3I9Im91dCIvPgo8ZmVDb2xvck1hdHJpeCB0eXBlPSJtYXRyaXgiIHZhbHVlcz0iMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMCAwIDAgMC4yNSAwIi8+CjxmZUJsZW5kIG1vZGU9Im5vcm1hbCIgaW4yPSJCYWNrZ3JvdW5kSW1hZ2VGaXgiIHJlc3VsdD0iZWZmZWN0MV9kcm9wU2hhZG93XzIzMjVfMTU0ODEiLz4KPGZlQmxlbmQgbW9kZT0ibm9ybWFsIiBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJlZmZlY3QxX2Ryb3BTaGFkb3dfMjMyNV8xNTQ4MSIgcmVzdWx0PSJzaGFwZSIvPgo8L2ZpbHRlcj4KPGZpbHRlciBpZD0iZmlsdGVyMV9iXzIzMjVfMTU0ODEiIHg9Ii03NiIgeT0iLTgwIiB3aWR0aD0iNDk1IiBoZWlnaHQ9IjM0NSIgZmlsdGVyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiBjb2xvci1pbnRlcnBvbGF0aW9uLWZpbHRlcnM9InNSR0IiPgo8ZmVGbG9vZCBmbG9vZC1vcGFjaXR5PSIwIiByZXN1bHQ9IkJhY2tncm91bmRJbWFnZUZpeCIvPgo8ZmVHYXVzc2lhbkJsdXIgaW49IkJhY2tncm91bmRJbWFnZUZpeCIgc3RkRGV2aWF0aW9uPSI0MCIvPgo8ZmVDb21wb3NpdGUgaW4yPSJTb3VyY2VBbHBoYSIgb3BlcmF0b3I9ImluIiByZXN1bHQ9ImVmZmVjdDFfYmFja2dyb3VuZEJsdXJfMjMyNV8xNTQ4MSIvPgo8ZmVCbGVuZCBtb2RlPSJub3JtYWwiIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9ImVmZmVjdDFfYmFja2dyb3VuZEJsdXJfMjMyNV8xNTQ4MSIgcmVzdWx0PSJzaGFwZSIvPgo8L2ZpbHRlcj4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDBfbGluZWFyXzIzMjVfMTU0ODEiIHgxPSItNDQiIHkxPSItMjAiIHgyPSIzODYiIHkyPSIyMDUuNSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBvZmZzZXQ9IjAuMTE5MzU1IiBzdG9wLWNvbG9yPSIjMjgyODI4Ii8+CjxzdG9wIG9mZnNldD0iMC44NDMyOTYiIHN0b3AtY29sb3I9IiMwQjBCMEIiLz4KPC9saW5lYXJHcmFkaWVudD4KPC9kZWZzPgo8L3N2Zz4="); background-size:cover; background-position:center center; background-repeat:no-repeat; }
+  /* --- 3. Niveaux --- */
+  .p2 .tier-h { border-radius:10px; padding:6px 10px; color:#ffffff; height:54px; }
+  .p2 .tier-h .c { font-size:8px; letter-spacing:1px; opacity:.85; }
+  .p2 .tier-h .n { font-size:14px; font-weight:bold; letter-spacing:.5px; }
+  .p2 .tier-h .a { font-size:8px; opacity:.9; margin-top:4px; }
+  .p2 .tier-l { list-style:none; margin:5px 0 0; padding:0 2px; font-size:9px; line-height:1.45; color:#313131; }
+  .p2 .tier-l li::before { content:"•"; color:#092b6b; margin-right:4px; }
+  .p2 .tier-l li.plus { color:#092b6b; font-weight:bold; }
+  .p2 .tier-l li.plus::before { content:"+"; color:#e5561a; }
+  .p2 .sep { border-top:1px dashed #a8adb7; margin:4px 0; }
+  /* --- 5. Parrain / filleul --- */
+  .p2 .box { border:1px solid #e3e7ef; border-radius:10px; padding:9px; background-color:#ffffff; }
+  .p2 .eyebrow { font-size:8px; letter-spacing:1.5px; color:#8a8f99; text-transform:uppercase; }
+  .p2 .row-t { font-size:9.5px; font-weight:bold; color:#1f1f1f; }
+  .p2 .row-d { font-size:9px; color:#555b66; line-height:1.4; margin:1px 0 5px; }
+  .p2 .cond { border:1px solid #e3e7ef; border-radius:8px; padding:7px; font-size:9px; color:#555b66; line-height:1.4; vertical-align:top; background-color:#ffffff; }
+</style>
+
+<div class="p2" style="page-break-before: always; break-before: page; padding: 6px 4px 0;">
+
+    <!-- ===== En-tête ===== -->
+    <table style="width:100%; margin:0;">
+        <tr>
+            <td><img src="https://i.ibb.co/fd5zQ5m4/cartedevisitenew.png" style="width:100px; display:block;" alt="Logo"/></td>
+            <td style="text-align:right; font-size:10px; color:#092b6b; font-weight:bold;">Réservation N° {{ REF }}<br/>Programme de fidélité Prime</td>
+        </tr>
+    </table>
+
+    <!-- ============ SECTION 1 : TABLEAU DE BORD ============ -->
+    <div class="sec" style="border-top:3px solid #c9a227;">
+        <div class="sec-h"><span class="sec-n" style="background-color:#c9a227;">1</span>Votre tableau de bord</div>
+        <table style="width:calc(100% + 12px); table-layout:fixed; border-collapse:separate; border-spacing:6px 0; margin:0 -6px;">
+            <tr>
+                <td class="kpi bgm-driver bgm-{{ cat_key }}" style="{{ kpi_style }}"><div class="kpi-l" style="color:{{ t_lbl }};">Statut Prime</div><div class="kpi-v" style="color:{{ t_txt }};">{{ cat_label }}</div></td>
+                <td class="kpi kpi-light" style="border-bottom-color:{{ t_bb }};"><div class="kpi-l">Solde fidélité</div><div class="kpi-v">{{ TOTAL_DES_POINTS }} pts</div></td>
+                <td class="kpi kpi-light" style="border-bottom-color:{{ t_bb }};"><div class="kpi-l">Réservations cumulées</div><div class="kpi-v">{{ NOMBRE_RESERVATIONS }}</div></td>
+                <td class="kpi kpi-light" style="border-bottom-color:{{ t_bb }};"><div class="kpi-l">Solde parrainage</div><div class="kpi-v">{{ SOLDE_PARRAINAGE }} DA</div></td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- ============ SECTION 2 : CARTE PRIME & MOUVEMENT ============ -->
+    <div class="sec" style="border-top:3px solid #092b6b;">
+        <div class="sec-h"><span class="sec-n" style="background-color:#092b6b;">2</span>Votre carte Prime</div>
+        <table style="width:100%; border-collapse:collapse;">
+            <tr>
+                <td style="width:56%; vertical-align:top; padding-right:24px;">
+                    <table class="bgc-driver bgc-{{ cat_key }}" style="width:100%; border-collapse:separate; border-radius:16px; background-color:#d26751; color:#ffffff; border-bottom:3px solid #874537; {{ card_bg }}; color:{{ t_txt }}; {{ card_border }}; box-shadow:0 5px 12px rgba(0,0,0,.22);">
+                        <tr>
+                            <td style="padding:12px 0 0 18px; font-size:12px; letter-spacing:.5px;"><img src="https://img.mailinblue.com/9020115/images/content_library/original/6ae997e4eb12d7cd3411fb06.png" style="float:right; width:32px; height:32px; margin:-2px 12px 0 8px;" alt="SAFAR EL AMIR"/>SAFAR EL AMIR · PRIME {{ cat_label }}</td>
+                            <td rowspan="5" style="width:12px; padding:0;">
+                                <div style="width:7px; height:150px; margin:0 auto; border-radius:4px; background-color:{{ accent }}; background-image:linear-gradient(180deg,{{ accent }} 0%,#ffffff 50%,{{ accent }} 100%); opacity:.85;"></div>
+                            </td>
+                        </tr>
+                        <tr><td style="padding:2px 18px; font-size:10px; font-weight:bold; opacity:.9;">{{ NOM }} {{ PRÉNOM }}</td></tr>
+                        <tr>
+                            <td style="padding:10px 18px 4px;">
+                                <span style="display:inline-block; border:2px solid {{ accent }}; color:{{ accent }}; border-radius:20px; padding:3px 14px; font-size:15px; font-weight:bold; letter-spacing:1px; text-transform:uppercase;">{{ cat_label }}</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="padding:4px 18px 0; text-align:center;">
+                                <div style="font-size:7px; letter-spacing:1.5px; opacity:.8;">CODE PRIME PERSONNEL</div>
+                                <div style="font-family:'Courier New', Courier, monospace; font-size:20px; font-weight:bold; letter-spacing:4px;">{{ CODE_PRIME }}</div>
+                                <div style="width:80%; height:0; margin:5px auto 0; border-top:1px solid #ffffff; border-top-color:{{ accent }}; opacity:.75;"></div>
+                            </td>
+                        </tr>
+                        <tr><td style="padding:3px 18px 12px; font-size:9px; color:{{ accent }}; text-align:right;">Solde fidélité : <strong>{{ TOTAL_DES_POINTS }}</strong> points</td></tr>
+                    </table>
+                </td>
+                <td style="vertical-align:top;">
+                    <div style="background-color:#fbf8ef; border:1px solid #e8d9a8; border-left:6px solid #1c1c1c; border-radius:6px; padding:8px 12px;">
+                        <div style="font-size:11px; font-weight:bold; color:#b0133d; letter-spacing:1px; border-left:3px solid #d41037; padding-left:6px; margin-bottom:5px;">MOUVEMENT FIDÉLITÉ</div>
+                        <div style="font-size:10px; color:#313131; line-height:1.6;">
+                            Solde antérieur : <strong>{{ SOLDE_ANTERIEUR }} pts</strong><br/>
+                            Gagnés avec cette réservation : <strong style="color:#06470c;">+{{ POINTS_RESERVATION }} pts</strong><br/>
+                            Nouveau solde : <strong style="color:#092b6b;">{{ TOTAL_DES_POINTS }} pts</strong>
+                        </div>
+                    </div>
+                    <div style="font-size:30px; font-weight:bold; color:#e92355; line-height:1; margin:9px 0 3px;">La Fidélité</div>
+                    <div style="font-size:14px; font-weight:bold; color:#1f1f1f;">Comment ça marche ?</div>
+                    <div style="font-size:9.5px; color:#555b66; line-height:1.45; margin-top:3px;">
+                        Chaque location vous rapporte des points. Plus vous cumulez, plus votre niveau Prime monte et plus vos avantages augmentent.
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- ============ SECTION 3 : NIVEAUX PRIME ============ -->
+    <div class="sec" style="border-top:3px solid #872f87;">
+        <div class="sec-h"><span class="sec-n" style="background-color:#872f87;">3</span>Les niveaux Prime &amp; leurs avantages</div>
+        <table style="width:calc(100% + 16px); table-layout:fixed; border-collapse:separate; border-spacing:8px 0; margin:0 -8px;">
+            <tr>
+                <td style="vertical-align:top;">
+                    <div class="tier-h bgc-driver" style="border-bottom:3px solid #874537; background-color:#d26751;{% if cat_key == 'driver' %} outline:3px solid #092b6b; outline-offset:2px;{% endif %}">
+                        <img src="https://img.mailinblue.com/9020115/images/content_library/original/6ae997e4eb12d7cd3411fb06.png" style="float:right; width:18px; height:18px;" alt=""/><div class="c">CODE</div><div class="n">DRIVER</div>
+                        <div class="a">Points : à partir de 0{% if cat_key == 'driver' %} · <strong>Votre niveau</strong>{% endif %}</div>
+                    </div>
+                    <ul class="tier-l">
+                        <li>Programme de points cadeaux</li>
+                        <li>Ticket de parking aéroport inclus</li>
+                        <li>Lavage offert au retour</li>
+                        <li>Assistance dépannage 24/7</li>
+                    </ul>
+                    <div class="sep"></div>
+                    <ul class="tier-l" style="margin-top:2px;">
+                        <li class="plus">Alerte mail nouveautés</li>
+                        <li class="plus">250 km/jour inclus</li>
+                    </ul>
+                </td>
+                <td style="vertical-align:top;">
+                    <div class="tier-h bgc-essentiel" style="border-bottom:3px solid #7a0f2a; background-color:#22508e;{% if cat_key == 'essentiel' %} outline:3px solid #092b6b; outline-offset:2px;{% endif %}">
+                        <img src="https://img.mailinblue.com/9020115/images/content_library/original/6ae997e4eb12d7cd3411fb06.png" style="float:right; width:18px; height:18px;" alt=""/><div class="c">CODE</div><div class="n">ESSENTIEL</div>
+                        <div class="a">Points : 500 – 1 499{% if cat_key == 'essentiel' %} · <strong>Votre niveau</strong>{% endif %}</div>
+                    </div>
+                    <ul class="tier-l">
+                        <li>Programme de points cadeaux</li>
+                        <li>Ticket de parking aéroport inclus</li>
+                        <li>Lavage offert au retour</li>
+                        <li>Assistance dépannage 24/7</li>
+                    </ul>
+                    <div class="sep"></div>
+                    <ul class="tier-l" style="margin-top:2px;">
+                        <li class="plus">Alerte mail nouveautés</li>
+                        <li class="plus">250 km/jour inclus</li>
+                        <li class="plus">Réduction de 5%</li>
+                    </ul>
+                </td>
+                <td style="vertical-align:top;">
+                    <div class="tier-h bgc-excellent" style="background-color:#5f8ef5; border-bottom:3px solid #4b3fae;{% if cat_key == 'excellent' %} outline:3px solid #092b6b; outline-offset:2px;{% endif %}">
+                        <img src="https://img.mailinblue.com/9020115/images/content_library/original/6ae997e4eb12d7cd3411fb06.png" style="float:right; width:18px; height:18px;" alt=""/><div class="c">CODE</div><div class="n">EXCELLENT</div>
+                        <div class="a">Points : 1 500 – 2 999{% if cat_key == 'excellent' %} · <strong>Votre niveau</strong>{% endif %}</div>
+                    </div>
+                    <ul class="tier-l">
+                        <li>Programme de points cadeaux</li>
+                        <li>Ticket de parking aéroport inclus</li>
+                        <li>Lavage offert au retour</li>
+                        <li>Assistance dépannage 24/7</li>
+                    </ul>
+                    <div class="sep"></div>
+                    <ul class="tier-l" style="margin-top:2px;">
+                        <li class="plus">Alerte mail nouveautés</li>
+                        <li class="plus">250 km/jour inclus</li>
+                        <li class="plus">Réduction de 7%</li>
+                        <li class="plus">Plein carburant offert</li>
+                    </ul>
+                </td>
+                <td style="vertical-align:top;">
+                    <div class="tier-h bgc-vip" style="background-color:#1f1f1f; border:1px solid #b8963a; border-bottom:3px solid #8a6d1f;{% if cat_key == 'vip' %} outline:3px solid #d4af37; outline-offset:2px;{% endif %}">
+                        <img src="https://img.mailinblue.com/9020115/images/content_library/original/6ae997e4eb12d7cd3411fb06.png" style="float:right; width:18px; height:18px;" alt=""/><div class="c" style="color:#d4af37;">CODE</div><div class="n" style="color:#d4af37; letter-spacing:4px;">V.I.P</div>
+                        <div class="a">Points : 3 000 et +{% if cat_key == 'vip' %} · <strong>Votre niveau</strong>{% endif %}</div>
+                    </div>
+                    <ul class="tier-l">
+                        <li>Programme de points cadeaux</li>
+                        <li>Ticket de parking aéroport inclus</li>
+                        <li>Lavage offert au retour</li>
+                        <li>Assistance dépannage 24/7</li>
+                    </ul>
+                    <div class="sep"></div>
+                    <ul class="tier-l" style="margin-top:2px;">
+                        <li class="plus">Alerte mail nouveautés</li>
+                        <li class="plus">275 km/jour inclus</li>
+                        <li class="plus">Réduction de 7%</li>
+                        <li class="plus">Plein carburant offert</li>
+                        <li class="plus">Protection maximale offerte</li>
+                        <li class="plus">Caution réduite au maximum</li>
+                        <li class="plus">Siège bébé offert</li>
+                    </ul>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- ============ SECTION 4 : PARRAINAGE ============ -->
+    <div class="sec" style="border-top:3px solid #d41037;">
+        <div class="sec-h"><span class="sec-n" style="background-color:#d41037;">4</span>Programme de parrainage</div>
+        <table style="width:100%; border-collapse:separate; border-radius:12px; background-color:#22508e; background-image:url(https://img.mailinblue.com/9020115/images/content_library/original/6ae9e2258324be04cf61b87b.png), linear-gradient(90deg,#22508e 0%,#4d3486 30%,#872f87 45%,#a52657 60%,#b0133d 75%,#d41037 88%,#e92355 100%); background-size:cover, 100% 100%; background-position:center center; background-repeat:no-repeat; color:#ffffff;">
+            <tr>
+                <td style="padding:11px 18px;">
+                    <div style="font-size:19px; font-weight:bold; letter-spacing:.5px;">★ PARRAINAGE</div>
+                    <div style="font-size:10px; line-height:1.45; margin-top:3px; opacity:.95;">
+                        Invitez vos amis : partagez votre code Prime unique
+                        <strong style="font-family:'Courier New', Courier, monospace; letter-spacing:1px;">{{ CODE_PRIME }}</strong>
+                        avec votre famille, vos amis et vos collègues, et gagnez des remises pour vous et votre filleul.
+                    </div>
+                </td>
+                <td style="width:200px; padding:8px 16px 8px 0; text-align:right; vertical-align:middle;">
+                    <a href="https://wa.me/?text=Bonjour%2C%20voici%20mon%20code%20Prime%20{{ CODE_PRIME }}%20chez%20SAFAR%20EL%20AMIR.%20Utilisez-le%20pour%20profiter%20de%20-15%20%E2%82%AC%20sur%20votre%20prochaine%20r%C3%A9servation." target="_blank" style="display:inline-block; text-decoration:none; background-color:#25D366; color:#ffffff; border-radius:30px; padding:6px 16px 6px 6px; border:2px solid rgba(255,255,255,.75); box-shadow:0 3px 8px rgba(0,0,0,.25); white-space:nowrap;">
+                        <span style="display:inline-block; width:30px; height:30px; border-radius:50%; background-color:#ffffff; text-align:center; vertical-align:middle; margin-right:8px;">
+                            <img src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg" style="width:22px; height:22px; margin-top:4px;" alt="WhatsApp"/>
+                        </span>
+                        <span style="display:inline-block; vertical-align:middle; text-align:left; line-height:1.15;">
+                            <span style="font-size:12px; font-weight:bold;">Partager mon code</span><br/>
+                            <span style="font-size:9px; opacity:.95;">via WhatsApp</span>
+                        </span>
+                    </a>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- ============ SECTION 5 : PARRAIN / FILLEUL & CONDITIONS ============ -->
+    <div class="sec" style="border-top:3px solid #e5561a;">
+        <div class="sec-h"><span class="sec-n" style="background-color:#e5561a;">5</span>Comment ça marche ? Parrain, filleul &amp; conditions</div>
+        <table style="width:calc(100% + 16px); table-layout:fixed; border-collapse:separate; border-spacing:8px 0; margin:0 -8px;">
+            <tr>
+                <td class="box" style="vertical-align:top; background-color:#fff7f6; border-color:#f5d0cc;">
+                    <div class="eyebrow">Pour vous</div>
+                    <div style="font-size:13px; font-weight:bold; color:#1f1f1f; margin-bottom:5px;">Le Parrain</div>
+                    <div style="border:1px solid #e3e7ef; border-radius:8px; padding:5px 8px; background-color:#ffffff; margin-bottom:5px;">
+                        <div style="font-size:8px; letter-spacing:1px; color:#d41037; font-weight:bold;">RÉCOMPENSE</div>
+                        <div style="font-size:13px; font-weight:bold; color:#1f1f1f;">jusqu'à 5 000 DA <span style="font-size:9px; font-weight:normal; color:#8a8f99;">par filleul</span></div>
+                    </div>
+                    <div class="row-t">Condition</div>
+                    <div class="row-d">Votre filleul doit effectuer sa <strong>1ère réservation</strong> chez SAFAR EL AMIR.</div>
+                    <div class="row-t">Utilisation</div>
+                    <div class="row-d">L'avoir est crédité sur votre compte et utilisable sur vos <strong>prochaines locations</strong>.</div>
+                    <div class="row-t">Limite</div>
+                    <div class="row-d" style="margin-bottom:0;"><strong>Aucune limite</strong> de parrainages.</div>
+                </td>
+                <td class="box" style="vertical-align:top; background-color:#f5f7ff; border-color:#d6ddf5;">
+                    <div class="eyebrow">Pour votre proche</div>
+                    <div style="font-size:13px; font-weight:bold; color:#1f1f1f; margin-bottom:5px;">Le Filleul</div>
+                    <div style="border:1px solid #e3e7ef; border-radius:8px; padding:5px 8px; background-color:#ffffff; margin-bottom:5px;">
+                        <div style="font-size:8px; letter-spacing:1px; color:#d41037; font-weight:bold;">RÉDUCTION</div>
+                        <div style="font-size:13px; font-weight:bold; color:#1f1f1f;">jusqu'à 5 000 DA <span style="font-size:9px; font-weight:normal; color:#8a8f99;">sur sa 1ère location</span></div>
+                    </div>
+                    <div class="row-t">Condition</div>
+                    <div class="row-d">Le filleul doit être un <strong>nouveau client</strong> SAFAR EL AMIR.</div>
+                    <div class="row-t">Bonus</div>
+                    <div class="row-d">Accès direct au programme fidélité <strong>Prime</strong> dès l'inscription.</div>
+                    <div class="row-t">Limite</div>
+                    <div class="row-d" style="margin-bottom:0;">Le code est <strong>utilisable une seule fois</strong> par chaque filleul.</div>
+                </td>
+            </tr>
+        </table>
+
+        <div style="margin-top:8px; font-size:10px; font-weight:bold; color:#e5561a; letter-spacing:1px;">⚠ CONDITIONS IMPORTANTES — À LIRE ATTENTIVEMENT</div>
+        <table style="width:calc(100% + 12px); table-layout:fixed; border-collapse:separate; border-spacing:6px 0; margin:4px -6px 0;">
+            <tr>
+                <td class="cond"><span style="color:#d41037; font-weight:bold;">✕</span> <strong>Ancien client</strong> : le code parrainage <strong>ne s'applique pas</strong>.</td>
+                <td class="cond"><span style="color:#06470c; font-weight:bold;">✓</span> Le parrain doit être un <strong>client existant</strong> ayant déjà utilisé SAFAR EL AMIR.</td>
+                <td class="cond"><span style="color:#092b6b; font-weight:bold;">•</span> L'avoir non utilisé est conservé dans votre <strong>compte client</strong> pour vos futures locations.</td>
+                <td class="cond"><span style="color:#e5561a; font-weight:bold;">!</span> Le code doit être saisi dans « <strong>Appliquer un tarif Prime</strong> » lors de la réservation.</td>
+            </tr>
+        </table>
+    </div>
+</div>
+
+</body>
+</html>
