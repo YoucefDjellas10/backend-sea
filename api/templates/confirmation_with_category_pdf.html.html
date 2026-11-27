@@ -149,8 +149,11 @@ ul li::before {
             {% if sb_c %}<span class="chip">{{ sb_c }}</span>{% endif %}
             {% if plein_carburant %}<span class="chip">{{ plein_carburant }}</span>{% endif %}
             {% if nd_driver %}<span class="chip">{{ nd_driver }}</span>{% endif %}
+            {% if PROTECTION_BASE %}
+            <span class="chip chip-w">La protection basique est incluse</span>
+            {% else %}
             <span class="chip">✔ {{ PROTECTION_NAME }}</span>
-            <span class="chip chip-w">! La protection basique est incluse</span>
+            {% endif %}
         </div>
     </div>
 

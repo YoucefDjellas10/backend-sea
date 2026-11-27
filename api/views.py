@@ -1431,6 +1431,9 @@ def confirmation_category_download(request):
         protection_name = " "
         protection_dercription = " "
 
+    # Protection basique : option_code contient "BASE"
+    protection_base = True if protection and protection.option_code and "BASE" in protection.option_code else False
+
     categorie_client = livraison.client.categorie_client
     categorie_name = categorie_client.name if categorie_client else ""
 
@@ -1504,12 +1507,12 @@ def confirmation_category_download(request):
         "LIEU_RETOIUR": livraison.lieu_retour.name,
         "NOM": livraison.nom,
         "PRÉNOM": livraison.prenom,
-        "DATE_DE_NAISSANCE": birthday,
-        "DATE_PERMIS": permit_date,
+        "DATE_DE_NAISSANCE": birthday if birthday else "",
+        "DATE_PERMIS": permit_date if permit_date else "",
         "NOM_2EME_CONDUCTEUR": reservation.nom_nd_condicteur if reservation.nom_nd_condicteur else "",
         "Prenom_2EME_CONDUCTEUR": reservation.prenom_nd_condicteur if reservation.prenom_nd_condicteur else "",
         "BIRTHDAY_2EME_CONDUCTEUR": reservation.date_nd_condicteur if reservation.date_nd_condicteur else "",
-        "DATE_PERMIS_2EME": permit_date_nd,
+        "DATE_PERMIS_2EME": permit_date_nd if permit_date_nd else "",
         "DATE_DEPART": livraison.date_depart_char,
         "HEURE_DEPART": livraison.heure_depart_char,
         "DATE_RETOUR": livraison.date_retour_char,
@@ -1521,7 +1524,8 @@ def confirmation_category_download(request):
         "TOTAL": round(float(livraison.total_reduit_euro or 0) * float(taux), 2),
         "PROTECTION_NAME": protection_name,
         "DESCRIPTION_PROTECTION": protection_dercription,
-        "NUM_VOL": livraison.num_vol,
+        "PROTECTION_BASE": protection_base,
+        "NUM_VOL": livraison.num_vol if livraison.num_vol else "",
         "RESTE_PAYE": round(float(livraison.reste_payer or 0) * float(taux), 2),
         "VERSER": round((float(livraison.total_reduit_euro or 0) - float(livraison.reste_payer or 0)) * float(taux), 2),
         "klm_limit": f"{limit_klm} km " if not livraison.opt_klm or not livraison.opt_klm_name else "Kilométrage illimité",
