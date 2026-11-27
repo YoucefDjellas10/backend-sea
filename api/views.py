@@ -1495,6 +1495,10 @@ def confirmation_category_download(request):
     total_des_points = f"{total_des_points_val:.2f}".rstrip("0").rstrip(".")
     points_reservation = f"{points_reservation_val:.2f}".rstrip("0").rstrip(".")
 
+    # Solde parrainage en DA : solde x taux (TauxChange id=2)
+    solde_parrainage_val = round(float(livraison.client.solde or 0) * float(taux), 2)
+    solde_parrainage = f"{solde_parrainage_val:.2f}".rstrip("0").rstrip(".")
+
     card_bg = f"background-color:{t_base};"
     kpi_style = f"{card_bg} border-color:{t_brd}; border-bottom:3px solid {t_bb};"
 
@@ -1551,7 +1555,7 @@ def confirmation_category_download(request):
         "CODE_PRIME": livraison.client.code_prime or "",
         "TOTAL_DES_POINTS": total_des_points,
         "NOMBRE_RESERVATIONS": "",
-        "SOLDE_PARRAINAGE": livraison.client.solde or 0,
+        "SOLDE_PARRAINAGE": solde_parrainage,
         "SOLDE_ANTERIEUR": int(livraison.client.total_points or 0),
         "POINTS_RESERVATION": points_reservation,
     }
