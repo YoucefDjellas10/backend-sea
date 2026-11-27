@@ -1549,6 +1549,7 @@ def confirmation_category_download(request):
 
     html_string = render_to_string("confirmation_with_category_pdf.html.html", context)
 
+    # Marge uniquement sur @page (body/html a 0) pour garder 2 pages
     css_margins = CSS(string='''
         @page {
             margin: 4px 12px 4px 12px;
@@ -1556,12 +1557,12 @@ def confirmation_category_download(request):
         }
 
         body {
-            margin:  4px 12px 4px 12px;
+            margin: 0;
             padding: 0;
         }
 
         html {
-            margin:  4px 12px 4px 12px;
+            margin: 0;
             padding: 0;
         }
     ''')

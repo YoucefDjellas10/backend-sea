@@ -255,7 +255,7 @@ ul li::before {
   .p2 .tier-h { border-radius:10px; padding:6px 10px; color:#ffffff; height:54px; }
   .p2 .tier-h .c { font-size:8px; letter-spacing:1px; opacity:.85; }
   .p2 .tier-h .n { font-size:14px; font-weight:bold; letter-spacing:.5px; }
-  .p2 .tier-h .a { font-size:8px; opacity:.9; margin-top:4px; }
+  .p2 .tier-h .a { font-size:7.5px; letter-spacing:0; opacity:.9; margin-top:4px; white-space:nowrap; }
   .p2 .tier-l { list-style:none; margin:5px 0 0; padding:0 2px; font-size:9px; line-height:1.45; color:#313131; }
   .p2 .tier-l li::before { content:"•"; color:#092b6b; margin-right:4px; }
   .p2 .tier-l li.plus { color:#092b6b; font-weight:bold; }
@@ -346,10 +346,10 @@ ul li::before {
         <table style="width:100%; table-layout:fixed; border-collapse:separate; border-spacing:8px 0; margin:0;">
             <tr>
                 <td style="vertical-align:top;">
-                    <div class="tier-h bgc-driver" style="border-bottom:3px solid #874537; background-color:#d26751;{% if cat_key == 'driver' %} outline:3px solid #092b6b; outline-offset:2px;{% endif %}">
+                    {% if cat_key == 'driver' %}<div style="border:3px solid #092b6b; border-radius:14px; padding:2px; margin:-5px -5px 0 -5px;">{% endif %}<div class="tier-h bgc-driver" style="border-bottom:3px solid #874537; background-color:#d26751;">
                         <img src="https://img.mailinblue.com/9020115/images/content_library/original/6ae997e4eb12d7cd3411fb06.png" style="float:right; width:18px; height:18px;" alt=""/><div class="c">CODE</div><div class="n">DRIVER</div>
                         <div class="a">Points : à partir de 0{% if cat_key == 'driver' %} · <strong>Votre niveau</strong>{% endif %}</div>
-                    </div>
+                    </div>{% if cat_key == 'driver' %}</div>{% endif %}
                     <ul class="tier-l">
                         <li>Programme de points cadeaux</li>
                         <li>Ticket de parking aéroport inclus</li>
@@ -363,10 +363,10 @@ ul li::before {
                     </ul>
                 </td>
                 <td style="vertical-align:top;">
-                    <div class="tier-h bgc-essentiel" style="border-bottom:3px solid #7a0f2a; background-color:#22508e;{% if cat_key == 'essentiel' %} outline:3px solid #092b6b; outline-offset:2px;{% endif %}">
+                    {% if cat_key == 'essentiel' %}<div style="border:3px solid #092b6b; border-radius:14px; padding:2px; margin:-5px -5px 0 -5px;">{% endif %}<div class="tier-h bgc-essentiel" style="border-bottom:3px solid #7a0f2a; background-color:#22508e;">
                         <img src="https://img.mailinblue.com/9020115/images/content_library/original/6ae997e4eb12d7cd3411fb06.png" style="float:right; width:18px; height:18px;" alt=""/><div class="c">CODE</div><div class="n">ESSENTIEL</div>
                         <div class="a">Points : 500 – 1 499{% if cat_key == 'essentiel' %} · <strong>Votre niveau</strong>{% endif %}</div>
-                    </div>
+                    </div>{% if cat_key == 'essentiel' %}</div>{% endif %}
                     <ul class="tier-l">
                         <li>Programme de points cadeaux</li>
                         <li>Ticket de parking aéroport inclus</li>
@@ -381,10 +381,10 @@ ul li::before {
                     </ul>
                 </td>
                 <td style="vertical-align:top;">
-                    <div class="tier-h bgc-excellent" style="background-color:#5f8ef5; border-bottom:3px solid #4b3fae;{% if cat_key == 'excellent' %} outline:3px solid #092b6b; outline-offset:2px;{% endif %}">
+                    {% if cat_key == 'excellent' %}<div style="border:3px solid #092b6b; border-radius:14px; padding:2px; margin:-5px -5px 0 -5px;">{% endif %}<div class="tier-h bgc-excellent" style="background-color:#5f8ef5; border-bottom:3px solid #4b3fae;">
                         <img src="https://img.mailinblue.com/9020115/images/content_library/original/6ae997e4eb12d7cd3411fb06.png" style="float:right; width:18px; height:18px;" alt=""/><div class="c">CODE</div><div class="n">EXCELLENT</div>
                         <div class="a">Points : 1 500 – 2 999{% if cat_key == 'excellent' %} · <strong>Votre niveau</strong>{% endif %}</div>
-                    </div>
+                    </div>{% if cat_key == 'excellent' %}</div>{% endif %}
                     <ul class="tier-l">
                         <li>Programme de points cadeaux</li>
                         <li>Ticket de parking aéroport inclus</li>
@@ -400,10 +400,10 @@ ul li::before {
                     </ul>
                 </td>
                 <td style="vertical-align:top;">
-                    <div class="tier-h bgc-vip" style="background-color:#1f1f1f; border:1px solid #b8963a; border-bottom:3px solid #8a6d1f;{% if cat_key == 'vip' %} outline:3px solid #d4af37; outline-offset:2px;{% endif %}">
+                    {% if cat_key == 'vip' %}<div style="border:3px solid #d4af37; border-radius:14px; padding:2px; margin:-5px -5px 0 -5px;">{% endif %}<div class="tier-h bgc-vip" style="background-color:#1f1f1f; border:1px solid #b8963a; border-bottom:3px solid #8a6d1f;">
                         <img src="https://img.mailinblue.com/9020115/images/content_library/original/6ae997e4eb12d7cd3411fb06.png" style="float:right; width:18px; height:18px;" alt=""/><div class="c" style="color:#d4af37;">CODE</div><div class="n" style="color:#d4af37; letter-spacing:4px;">V.I.P</div>
                         <div class="a">Points : 3 000 et +{% if cat_key == 'vip' %} · <strong>Votre niveau</strong>{% endif %}</div>
-                    </div>
+                    </div>{% if cat_key == 'vip' %}</div>{% endif %}
                     <ul class="tier-l">
                         <li>Programme de points cadeaux</li>
                         <li>Ticket de parking aéroport inclus</li>
