@@ -40,6 +40,7 @@ from .utils import verify_pickup_token
 from .utils import verify_account_token, ACCOUNT_TOKEN_MAX_AGE_DAYS
 from django.core.serializers.json import DjangoJSONEncoder
 import traceback
+from django.db import transaction
 
 
 logger = logging.getLogger(__name__)
@@ -3294,7 +3295,8 @@ def verify_and_edit(ref, lieu_depart, lieu_retour, date_depart, heure_depart, da
         return {"message": f"Erreur: {str(e)}"}
     
 
-def verify_and_do(ref, lieu_depart, lieu_retour, date_depart, heure_depart, date_retour, heure_retour, backoffice, did_by, payment, amount__paid):
+@transaction.atomic
+def verify_and_do(ref, lieu_depart, lieu_retour, date_depart, heure_depart, date_retour, heure_retour, backoffice, did_by, payment, amount__paid, auteur_did_by=None):
     
     try:
         verify_value = verify_and_calculate(
@@ -3332,6 +3334,7 @@ def verify_and_do(ref, lieu_depart, lieu_retour, date_depart, heure_depart, date
         credit_amount = verify_value[0].get('credit_amount')
 
         reservation_obj = Reservation.objects.get(name=ref)
+        historique_avant = snapshot_historique_reservation(reservation_obj)
         lieu_depart_obj = Lieux.objects.get(id=lieu_depart)
         lieu_retour_obj = Lieux.objects.get(id=lieu_retour)
         date_depart_obj = datetime.strptime(date_depart, "%Y-%m-%d" if '-' in date_depart else "%d/%m/%Y").date()
@@ -3681,6 +3684,21 @@ def verify_and_do(ref, lieu_depart, lieu_retour, date_depart, heure_depart, date
                         lv.lieu_retour = lieu_retour_obj
                         lv.save()
                 reservation_obj.save()
+
+                # Historique des modifications (même transaction : si échec -> rollback)
+                try:
+                    reservation_apres = Reservation.objects.get(id=reservation_obj.id)
+                    enregistrer_historique_reservation(
+                        reservation_obj,
+                        historique_avant,
+                        snapshot_historique_reservation(reservation_apres),
+                        auteur_did_by,
+                    )
+                except Exception as e_hist:
+                    print(f"[HISTORIQUE] ERREUR reservation {reservation_obj.id} : {e_hist}")
+                    traceback.print_exc()
+                    transaction.set_rollback(True)
+                    return {"success": "no", "message": f"Erreur historique: {str(e_hist)}"}
                 
                 return {"success": "yes" , 
                     "prolongation_id": prolongation_id,
@@ -3876,6 +3894,7 @@ def verify_and_do_view(request):
     backoffice = request.GET.get("backoffice")
     payment = request.GET.get("payment")
     did_by = request.GET.get("did_by")
+    auteur_did_by = did_by
     if not did_by : 
         did_by = 52
     country_code = request.headers.get("X-Country-Code")
@@ -3895,7 +3914,8 @@ def verify_and_do_view(request):
             backoffice = backoffice,
             did_by = did_by,
             payment = payment,
-            amount__paid = 0
+            amount__paid = 0,
+            auteur_did_by = auteur_did_by
         )
         
         if resultats.get('success') == "yes":
@@ -5529,6 +5549,7 @@ def stripe_webhook_reservation_(request):
             heure_retour = session.get("metadata", {}).get("heure_retour")
             montant_paye = session.get("metadata", {}).get("montant_paye")
             did_by = session.get("metadata", {}).get("did_by") or 52
+            auteur_did_by = session.get("metadata", {}).get("did_by")
 
             reservation = Reservation.objects.get(id=reservation_id)
 
@@ -5569,7 +5590,8 @@ def stripe_webhook_reservation_(request):
                     backoffice = "yes",
                     did_by = did_by ,
                     payment = None,
-                    amount__paid = Decimal(str(montant))
+                    amount__paid = Decimal(str(montant)),
+                    auteur_did_by = auteur_did_by
                 )
             reservation.refresh_from_db() 
             

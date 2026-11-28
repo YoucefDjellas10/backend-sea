@@ -2211,3 +2211,46 @@ class GestionCaution(models.Model):
     class Meta:
         verbose_name = 'gestion des cautions'
         db_table = 'gestion_caution'
+
+
+# Journal des modifications de réservation (tables créées et gérées par Odoo : INSERT uniquement)
+class ReservationHistorique(models.Model):
+    id = models.AutoField(primary_key=True)
+    reservation_id = models.IntegerField()
+    date_action = models.DateTimeField()
+    auteur_type = models.CharField(max_length=20)
+    user_id = models.IntegerField(null=True, blank=True)
+    client_id = models.IntegerField(null=True, blank=True)
+    auteur_nom = models.CharField(max_length=255, null=True, blank=True)
+    auteur_role = models.CharField(max_length=255, null=True, blank=True)
+    action = models.CharField(max_length=50)
+    rubrique = models.CharField(max_length=50)
+    create_uid = models.IntegerField(null=True, blank=True)
+    create_date = models.DateTimeField(null=True, blank=True)
+    write_uid = models.IntegerField(null=True, blank=True)
+    write_date = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'reservation_historique'
+        managed = False
+
+
+class ReservationHistoriqueLigne(models.Model):
+    id = models.AutoField(primary_key=True)
+    historique = models.ForeignKey('ReservationHistorique', on_delete=models.DO_NOTHING, db_column='historique_id', related_name='lignes')
+    champ = models.CharField(max_length=50)
+    champ_libelle = models.CharField(max_length=255)
+    valeur_avant = models.CharField(max_length=255, null=True, blank=True)
+    valeur_apres = models.CharField(max_length=255, null=True, blank=True)
+    reservation_id = models.IntegerField()
+    date_action = models.DateTimeField()
+    rubrique = models.CharField(max_length=50)
+    auteur_type = models.CharField(max_length=20)
+    create_uid = models.IntegerField(null=True, blank=True)
+    create_date = models.DateTimeField(null=True, blank=True)
+    write_uid = models.IntegerField(null=True, blank=True)
+    write_date = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'reservation_historique_ligne'
+        managed = False

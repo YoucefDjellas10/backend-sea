@@ -6195,3 +6195,132 @@ def get_reservation_for_client(client_id, ref, country_code):
         "options": option_ma_reservation(ref=reservation.name, email=email, country_code=country_code),
         "results": ma_reservation_detail(ref=reservation.name, email=email, country_code=country_code),
     }, None
+
+
+# ---------------------------------------------------------------------------
+# Historique des modifications de réservation (journal Odoo, INSERT uniquement)
+# ---------------------------------------------------------------------------
+def snapshot_historique_reservation(reservation):
+    """Relève lieu_depart, lieu_retour, date_heure_debut, date_heure_fin."""
+    return {
+        "lieu_depart": reservation.lieu_depart,
+        "lieu_retour": reservation.lieu_retour,
+        "date_heure_debut": reservation.date_heure_debut,
+        "date_heure_fin": reservation.date_heure_fin,
+    }
+
+
+def _historique_format_date(dt):
+    if not dt:
+        return None
+    from zoneinfo import ZoneInfo
+    if timezone.is_naive(dt):
+        dt = make_aware(dt, dt_timezone.utc)
+    return timezone.localtime(dt, ZoneInfo("Africa/Algiers")).strftime("%d/%m/%Y %H:%M")
+
+
+def enregistrer_historique_reservation(reservation, avant, apres, did_by):
+    """
+    Écrit reservation_historique + reservation_historique_ligne.
+    did_by présent et non vide -> backoffice, sinon client.
+    À appeler dans la même transaction que la mise à jour de la réservation.
+    """
+    from django.db import connection
+
+    lieux_modifies = []
+    for champ, libelle in [("lieu_depart", "Lieu de départ"), ("lieu_retour", "Lieu de retour")]:
+        old = avant.get(champ)
+        new = apres.get(champ)
+        old_id = old.id if old else None
+        new_id = new.id if new else None
+        if old_id != new_id:
+            lieux_modifies.append({
+                "champ": champ,
+                "champ_libelle": libelle,
+                "valeur_avant": old.name if old else None,
+                "valeur_apres": new.name if new else None,
+            })
+
+    dates_modifiees = []
+    for champ, libelle in [("date_heure_debut", "Date de départ"), ("date_heure_fin", "Date de retour")]:
+        old = avant.get(champ)
+        new = apres.get(champ)
+        if old != new:
+            dates_modifiees.append({
+                "champ": champ,
+                "champ_libelle": libelle,
+                "valeur_avant": _historique_format_date(old),
+                "valeur_apres": _historique_format_date(new),
+            })
+
+    if not lieux_modifies and not dates_modifiees:
+        print(f"[HISTORIQUE] reservation {reservation.id} : aucune différence, rien écrit")
+        return
+
+    # Auteur
+    user_id = None
+    client_id = None
+    if did_by not in (None, "", "None", "null"):
+        auteur_type = "backoffice"
+        user_id = int(did_by)
+        auteur_role = "Back-office"
+        auteur_nom = None
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT p.name FROM res_users u JOIN res_partner p ON p.id = u.partner_id WHERE u.id = %s",
+                [user_id],
+            )
+            row = cursor.fetchone()
+            if row:
+                auteur_nom = row[0]
+    else:
+        auteur_type = "client"
+        client = reservation.client
+        client_id = client.id if client else None
+        auteur_role = "Espace client"
+        auteur_nom = None
+        if client:
+            prenom = (client.prenom or "").strip()
+            nom = (client.nom or "").strip()
+            if prenom and nom:
+                auteur_nom = f"{prenom} {nom[0].upper()}."
+            else:
+                auteur_nom = prenom or nom or None
+
+    date_action = timezone.now()
+
+    for action, lignes in [("modif_location", lieux_modifies), ("modif_dates", dates_modifiees)]:
+        if not lignes:
+            continue
+        historique = ReservationHistorique.objects.create(
+            reservation_id=reservation.id,
+            date_action=date_action,
+            auteur_type=auteur_type,
+            user_id=user_id,
+            client_id=client_id,
+            auteur_nom=auteur_nom,
+            auteur_role=auteur_role,
+            action=action,
+            rubrique="location",
+            create_uid=user_id,
+            create_date=date_action,
+            write_uid=user_id,
+            write_date=date_action,
+        )
+        for ligne in lignes:
+            ReservationHistoriqueLigne.objects.create(
+                historique=historique,
+                champ=ligne["champ"],
+                champ_libelle=ligne["champ_libelle"],
+                valeur_avant=ligne["valeur_avant"],
+                valeur_apres=ligne["valeur_apres"],
+                reservation_id=reservation.id,
+                date_action=date_action,
+                rubrique="location",
+                auteur_type=auteur_type,
+                create_uid=user_id,
+                create_date=date_action,
+                write_uid=user_id,
+                write_date=date_action,
+            )
+        print(f"[HISTORIQUE] reservation {reservation.id} : {action} ({len(lignes)} ligne(s)) par {auteur_type} {auteur_nom}")
