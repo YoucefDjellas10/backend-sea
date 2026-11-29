@@ -3213,6 +3213,22 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         jr_avant = None
         date_annulation = None
     
+    # Options gratuites selon la catégorie du client (free_options_f) -> affichées OFFERT dans le recap
+    free_options_recap = free_options_f(client_id) if client_id else []
+    if free_options_recap and isinstance(free_options_recap, list):
+        free_options_recap = free_options_recap[0]
+    else:
+        free_options_recap = {}
+
+    option_gratuite_deuxieme_conducteur = free_options_recap.get("option_one") == True
+    option_gratuite_plein_carburant = free_options_recap.get("option_two") == True
+    option_gratuite_siege_bebe_5 = free_options_recap.get("option_three") == True
+    option_gratuite_siege_bebe_13 = free_options_recap.get("option_four") == True
+    option_gratuite_siege_bebe_18 = free_options_recap.get("option_five") == True
+    option_gratuite_paiement = free_options_recap.get("option_six") == True
+    option_gratuite_klm_illimite = free_options_recap.get("option_seven") == True
+    option_gratuite_protection_maximale = free_options_recap.get("option_eight") == True
+
     client = None
 
     if country_code == "DZ":
@@ -3308,7 +3324,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         else:
             recap_categorie_client = None
 
-        if opt_payment_total:
+        if opt_payment_total and not option_gratuite_paiement:
             type_de_paiement_total = opt_payment_total
             type_de_paiement_color = "black"
             type_de_paiement_badge = None
@@ -3412,7 +3428,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_siege_c_unit = siege_c["prix"]
         opt_siege_c_total = siege_c["total"]
 
-        if opt_carburant_total:
+        if opt_carburant_total and not option_gratuite_plein_carburant:
             recap_plein_carburant_total = opt_carburant_total
             recap_plein_carburant_color = "black"
             recap_plein_carburant_badge = None
@@ -3443,7 +3459,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_plein_carburant_badge,
         }
 
-        if opt_klm_total:
+        if opt_klm_total and not option_gratuite_klm_illimite:
             recap_klm_illimite_total = opt_klm_total
             recap_klm_illimite_color = "black"
             recap_klm_illimite_badge = None
@@ -3474,7 +3490,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_klm_illimite_badge,
         }
 
-        if opt_klm_b_total:
+        if opt_klm_b_total and not option_gratuite_klm_illimite:
             recap_klm_illimite_b_total = opt_klm_b_total
             recap_klm_illimite_b_color = "black"
             recap_klm_illimite_b_badge = None
@@ -3505,7 +3521,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_klm_illimite_b_badge,
         }
 
-        if opt_klm_c_total:
+        if opt_klm_c_total and not option_gratuite_klm_illimite:
             recap_klm_illimite_c_total = opt_klm_c_total
             recap_klm_illimite_c_color = "black"
             recap_klm_illimite_c_badge = None
@@ -3536,7 +3552,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_klm_illimite_c_badge,
         }
 
-        if opt_nd_driver_total:
+        if opt_nd_driver_total and not option_gratuite_deuxieme_conducteur:
             recap_deuxieme_conducteur_total = opt_nd_driver_total
             recap_deuxieme_conducteur_color = "black"
             recap_deuxieme_conducteur_badge = None
@@ -3567,7 +3583,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_deuxieme_conducteur_badge,
         }
 
-        if opt_siege_a_total:
+        if opt_siege_a_total and not option_gratuite_siege_bebe_5:
             recap_siege_bebe_5_total = opt_siege_a_total
             recap_siege_bebe_5_color = "black"
             recap_siege_bebe_5_badge = None
@@ -3598,7 +3614,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_siege_bebe_5_badge,
         }
 
-        if opt_siege_b_total:
+        if opt_siege_b_total and not option_gratuite_siege_bebe_13:
             recap_siege_bebe_13_total = opt_siege_b_total
             recap_siege_bebe_13_color = "black"
             recap_siege_bebe_13_badge = None
@@ -3629,7 +3645,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_siege_bebe_13_badge,
         }
 
-        if opt_siege_c_total:
+        if opt_siege_c_total and not option_gratuite_siege_bebe_18:
             recap_siege_bebe_18_total = opt_siege_c_total
             recap_siege_bebe_18_color = "black"
             recap_siege_bebe_18_badge = None
@@ -3870,7 +3886,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_protection_standard_c_badge,
         }
 
-        if max_a_total:
+        if max_a_total and not option_gratuite_protection_maximale:
             recap_protection_maximale_a_total = max_a_total
             recap_protection_maximale_a_color = "black"
             recap_protection_maximale_a_badge = None
@@ -3892,7 +3908,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_protection_maximale_a_badge,
         }
 
-        if max_b_total:
+        if max_b_total and not option_gratuite_protection_maximale:
             recap_protection_maximale_b_total = max_b_total
             recap_protection_maximale_b_color = "black"
             recap_protection_maximale_b_badge = None
@@ -3914,7 +3930,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_protection_maximale_b_badge,
         }
 
-        if max_c_total:
+        if max_c_total and not option_gratuite_protection_maximale:
             recap_protection_maximale_c_total = max_c_total
             recap_protection_maximale_c_color = "black"
             recap_protection_maximale_c_badge = None
@@ -4698,7 +4714,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         else:
             recap_categorie_client = None
 
-        if opt_payment_total:
+        if opt_payment_total and not option_gratuite_paiement:
             type_de_paiement_total = opt_payment_total
             type_de_paiement_color = "black"
             type_de_paiement_badge = None
@@ -4799,7 +4815,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
         opt_siege_c_unit = siege_c["prix"]
         opt_siege_c_total = siege_c["total"]
 
-        if opt_carburant_total:
+        if opt_carburant_total and not option_gratuite_plein_carburant:
             recap_plein_carburant_total = opt_carburant_total
             recap_plein_carburant_color = "black"
             recap_plein_carburant_badge = None
@@ -4830,7 +4846,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_plein_carburant_badge,
         }
 
-        if opt_klm_total:
+        if opt_klm_total and not option_gratuite_klm_illimite:
             recap_klm_illimite_total = opt_klm_total
             recap_klm_illimite_color = "black"
             recap_klm_illimite_badge = None
@@ -4861,7 +4877,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_klm_illimite_badge,
         }
 
-        if opt_klm_b_total:
+        if opt_klm_b_total and not option_gratuite_klm_illimite:
             recap_klm_illimite_b_total = opt_klm_b_total
             recap_klm_illimite_b_color = "black"
             recap_klm_illimite_b_badge = None
@@ -4892,7 +4908,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_klm_illimite_b_badge,
         }
 
-        if opt_klm_c_total:
+        if opt_klm_c_total and not option_gratuite_klm_illimite:
             recap_klm_illimite_c_total = opt_klm_c_total
             recap_klm_illimite_c_color = "black"
             recap_klm_illimite_c_badge = None
@@ -4923,7 +4939,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_klm_illimite_c_badge,
         }
 
-        if opt_nd_driver_total:
+        if opt_nd_driver_total and not option_gratuite_deuxieme_conducteur:
             recap_deuxieme_conducteur_total = opt_nd_driver_total
             recap_deuxieme_conducteur_color = "black"
             recap_deuxieme_conducteur_badge = None
@@ -4954,7 +4970,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_deuxieme_conducteur_badge,
         }
 
-        if opt_siege_a_total:
+        if opt_siege_a_total and not option_gratuite_siege_bebe_5:
             recap_siege_bebe_5_total = opt_siege_a_total
             recap_siege_bebe_5_color = "black"
             recap_siege_bebe_5_badge = None
@@ -4985,7 +5001,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_siege_bebe_5_badge,
         }
 
-        if opt_siege_b_total:
+        if opt_siege_b_total and not option_gratuite_siege_bebe_13:
             recap_siege_bebe_13_total = opt_siege_b_total
             recap_siege_bebe_13_color = "black"
             recap_siege_bebe_13_badge = None
@@ -5016,7 +5032,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_siege_bebe_13_badge,
         }
 
-        if opt_siege_c_total:
+        if opt_siege_c_total and not option_gratuite_siege_bebe_18:
             recap_siege_bebe_18_total = opt_siege_c_total
             recap_siege_bebe_18_color = "black"
             recap_siege_bebe_18_badge = None
@@ -5257,7 +5273,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_protection_standard_c_badge,
         }
 
-        if max_a_total:
+        if max_a_total and not option_gratuite_protection_maximale:
             recap_protection_maximale_a_total = max_a_total
             recap_protection_maximale_a_color = "black"
             recap_protection_maximale_a_badge = None
@@ -5279,7 +5295,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_protection_maximale_a_badge,
         }
 
-        if max_b_total:
+        if max_b_total and not option_gratuite_protection_maximale:
             recap_protection_maximale_b_total = max_b_total
             recap_protection_maximale_b_color = "black"
             recap_protection_maximale_b_badge = None
@@ -5301,7 +5317,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
             "badge": recap_protection_maximale_b_badge,
         }
 
-        if max_c_total:
+        if max_c_total and not option_gratuite_protection_maximale:
             recap_protection_maximale_c_total = max_c_total
             recap_protection_maximale_c_color = "black"
             recap_protection_maximale_c_badge = None
