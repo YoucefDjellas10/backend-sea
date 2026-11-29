@@ -2697,7 +2697,7 @@ def protection_put_view(request):
                 livraison = Livraison.objects.filter(reservation=reservation)
                 for lv in livraison:
                     lv.opt_protection_caution = reservation.opt_protection_caution
-                    lv.opt_protection = reservation.opt_protection
+                    lv.opt_protection = reservation.opt_protection.name if reservation.opt_protection else None
                     lv.save()
                 enregistrer_historique_options(reservation, historique_options_avant)
 
@@ -5639,7 +5639,7 @@ def stripe_webhook_reservation_(request):
             livraison = Livraison.objects.filter(reservation=reservation)
             for lv in livraison:
                 lv.opt_protection_caution = reservation.opt_protection_caution
-                lv.opt_protection = reservation.opt_protection
+                lv.opt_protection = reservation.opt_protection.name if reservation.opt_protection else None
                 lv.save()
             enregistrer_historique_options(reservation, historique_options_avant)
 
