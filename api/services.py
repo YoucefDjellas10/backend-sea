@@ -6732,6 +6732,7 @@ def snapshot_historique_options(reservation):
         avant = {}
         for champ in HISTORIQUE_CHAMPS_OPTIONS + ["opt_protection"]:
             avant[champ] = getattr(reservation, f"{champ}_id", None)
+        print(f"[HISTORIQUE DEBUG] snapshot avant reservation {reservation.id} : {avant}")
         return avant
     except Exception as e:
         print(f"[HISTORIQUE] ERREUR snapshot options : {e}")
@@ -6740,7 +6741,9 @@ def snapshot_historique_options(reservation):
 
 def enregistrer_historique_options(reservation, avant):
     """Après application : 1 action ajout_option (N lignes) et/ou 1 action changement_protection."""
+    print(f"[HISTORIQUE DEBUG] enregistrer_historique_options reservation {getattr(reservation, 'id', None)} | avant={avant}")
     if avant is None:
+        print("[HISTORIQUE DEBUG] avant=None -> rien écrit")
         return
     try:
         options_ajoutees = []
@@ -6752,6 +6755,7 @@ def enregistrer_historique_options(reservation, avant):
         protection_avant_id = avant.get("opt_protection")
         protection_apres_id = getattr(reservation, "opt_protection_id", None)
         protection_changee = protection_apres_id and protection_avant_id != protection_apres_id
+        print(f"[HISTORIQUE DEBUG] apres : protection {protection_avant_id} -> {protection_apres_id} | changee={bool(protection_changee)} | options ajoutees={options_ajoutees}")
 
         if not options_ajoutees and not protection_changee:
             print(f"[HISTORIQUE] reservation {reservation.id} : options/protection inchangées, rien écrit")
