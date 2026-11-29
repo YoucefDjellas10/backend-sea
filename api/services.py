@@ -6717,3 +6717,105 @@ def cv_appliquer(ref, vehicule_id, recalcul_tarif, did_by):
             "refund_amount": verif["refund_amount"],
             "historique_id": historique_id,
         }
+
+
+# ---------------------------------------------------------------------------
+# Historique : ajout d'options et changement de protection (espace client)
+# Jamais bloquant : une erreur est seulement affichée (print), rien n'est annulé.
+# ---------------------------------------------------------------------------
+HISTORIQUE_CHAMPS_OPTIONS = ["opt_klm", "opt_nd_driver", "opt_plein_carburant", "opt_siege_a", "opt_siege_b", "opt_siege_c"]
+
+
+def snapshot_historique_options(reservation):
+    """Relève les options (id) et la protection avant le changement."""
+    try:
+        avant = {}
+        for champ in HISTORIQUE_CHAMPS_OPTIONS + ["opt_protection"]:
+            avant[champ] = getattr(reservation, f"{champ}_id", None)
+        return avant
+    except Exception as e:
+        print(f"[HISTORIQUE] ERREUR snapshot options : {e}")
+        return None
+
+
+def enregistrer_historique_options(reservation, avant):
+    """Après application : 1 action ajout_option (N lignes) et/ou 1 action changement_protection."""
+    if avant is None:
+        return
+    try:
+        options_ajoutees = []
+        for champ in HISTORIQUE_CHAMPS_OPTIONS:
+            if not avant.get(champ) and getattr(reservation, f"{champ}_id", None):
+                option = getattr(reservation, champ)
+                options_ajoutees.append((champ, option.name if option else champ))
+
+        protection_avant_id = avant.get("opt_protection")
+        protection_apres_id = getattr(reservation, "opt_protection_id", None)
+        protection_changee = protection_apres_id and protection_avant_id != protection_apres_id
+
+        if not options_ajoutees and not protection_changee:
+            print(f"[HISTORIQUE] reservation {reservation.id} : options/protection inchangées, rien écrit")
+            return
+
+        client = reservation.client
+        client_id = client.id if client else None
+        auteur_nom = None
+        if client:
+            prenom = (client.prenom or "").strip()
+            nom = (client.nom or "").strip()
+            if prenom and nom:
+                auteur_nom = f"{prenom} {nom[0].upper()}."
+            else:
+                auteur_nom = prenom or nom or None
+
+        date_action = timezone.now()
+
+        def _action(action, lignes):
+            historique = ReservationHistorique.objects.create(
+                reservation_id=reservation.id,
+                date_action=date_action,
+                auteur_type="client",
+                user_id=None,
+                client_id=client_id,
+                auteur_nom=auteur_nom,
+                auteur_role="Espace client",
+                action=action,
+                rubrique="option",
+                create_uid=None,
+                create_date=date_action,
+                write_uid=None,
+                write_date=date_action,
+            )
+            for champ, libelle, valeur_avant, valeur_apres in lignes:
+                ReservationHistoriqueLigne.objects.create(
+                    historique=historique,
+                    champ=champ,
+                    champ_libelle=libelle,
+                    valeur_avant=valeur_avant,
+                    valeur_apres=valeur_apres,
+                    reservation_id=reservation.id,
+                    date_action=date_action,
+                    rubrique="option",
+                    auteur_type="client",
+                    create_uid=None,
+                    create_date=date_action,
+                    write_uid=None,
+                    write_date=date_action,
+                )
+            print(f"[HISTORIQUE] reservation {reservation.id} : {action} ({len(lignes)} ligne(s)) par client {auteur_nom}")
+
+        if options_ajoutees:
+            _action("ajout_option", [(champ, nom_option, "Non", "Oui") for champ, nom_option in options_ajoutees])
+
+        if protection_changee:
+            ancienne = Options.objects.filter(id=protection_avant_id).first() if protection_avant_id else None
+            nouvelle = reservation.opt_protection
+            _action("changement_protection", [(
+                "opt_protection", "Protection",
+                ancienne.name if ancienne else None,
+                nouvelle.name if nouvelle else None,
+            )])
+    except Exception as e:
+        print(f"[HISTORIQUE] ERREUR options/protection reservation {getattr(reservation, 'id', None)} : {e}")
+        import traceback
+        traceback.print_exc()

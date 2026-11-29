@@ -2679,6 +2679,7 @@ def protection_put_view(request):
                 return JsonResponse({"refund_message": False, "message": "Modification effectuée avec succès.", "session_id": session_id, "payment_url": payment_url}, status=200)
 
             else:
+                historique_options_avant = snapshot_historique_options(reservation)
                 old_total = reservation.opt_protection_total
                 old_total_reduit = reservation.total_reduit_euro
                 protection = Options.objects.get(id=protection_id)
@@ -2698,6 +2699,7 @@ def protection_put_view(request):
                     lv.opt_protection_caution = reservation.opt_protection_caution
                     lv.opt_protection = reservation.opt_protection
                     lv.save()
+                enregistrer_historique_options(reservation, historique_options_avant)
 
                 protection_char = None
                 new_protection_char = None
@@ -5619,6 +5621,7 @@ def stripe_webhook_reservation_(request):
             actual_protection = reservation.opt_protection
             caution_actual = reservation.opt_protection_caution
 
+            historique_options_avant = snapshot_historique_options(reservation)
             reservation.opt_protection = protection 
             reservation.opt_protection_name = protection.name
             reservation.opt_protection_price = protection.prix if protection.prix * reservation.nbr_jour_reservation >= protection.min_prix else protection.min_prix / reservation.nbr_jour_reservation
@@ -5638,6 +5641,7 @@ def stripe_webhook_reservation_(request):
                 lv.opt_protection_caution = reservation.opt_protection_caution
                 lv.opt_protection = reservation.opt_protection
                 lv.save()
+            enregistrer_historique_options(reservation, historique_options_avant)
 
             taux = TauxChange.objects.filter(id=2).first()
             taux_change = taux.montant
@@ -5894,6 +5898,7 @@ def stripe_webhook_reservation_(request):
 
             if reservation.add_options == "yes":
 
+                historique_options_avant = snapshot_historique_options(reservation)
                 request_result = add_options_request(ref=ref,
                                                     klm=klm,
                                                     nd_driver=nd_driver,
@@ -6030,6 +6035,7 @@ def stripe_webhook_reservation_(request):
                         lv.opt_sb_c_check = True
                         lv.save()
                 
+                enregistrer_historique_options(reservation, historique_options_avant)
                 taux = TauxChange.objects.filter(id=2).first()
                 taux_change = taux.montant
 
@@ -6664,6 +6670,7 @@ def add_options_put_view(request):
         _dbg("options avant -> nd_driver=", old_nd_driver, "| klm=", old_max_klm,
              "| carburant=", old_carburant, "| sb_a=", old_sb_a, "| sb_b=", old_sb_b, "| sb_c=", old_sb_c)
 
+        historique_options_avant = snapshot_historique_options(reservation)
         request_result = add_options_request(ref=ref,
                                                 klm=klm,
                                                 nd_driver=nd_driver,
@@ -6976,6 +6983,7 @@ def add_options_put_view(request):
         _dbg("options apres -> nd_driver=", reservation.opt_nd_driver_name, "| klm=", reservation.opt_klm_name,
              "| carburant=", reservation.opt_plein_carburant_name, "| sb_a=", reservation.opt_siege_a_name,
              "| sb_b=", reservation.opt_siege_b_name, "| sb_c=", reservation.opt_siege_c_name)
+        enregistrer_historique_options(reservation, historique_options_avant)
         if is_edit == "yes":
             sujet = f"Confirmation de vos changements sur la  reservation N°= {reservation.name}"
             expediteur = settings.DEFAULT_FROM_EMAIL
