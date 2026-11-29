@@ -790,7 +790,9 @@ def cancel__button_view(request):
 
         fake_body = json.dumps({
             "ref": ref,
-            "reason": motif_id
+            "reason": motif_id,
+            "did_by": request.GET.get("did_by"),
+            "source_historique": "backoffice"
         }).encode("utf-8")
 
         fake_request = RequestFactory().put(
@@ -881,7 +883,9 @@ def poncarte_download_(request):
 def confirme_reservation_view(request):
     try:
         reservation_id = request.GET.get("reservation_id")
+        did_by = request.GET.get("did_by")
         reservation = Reservation.objects.get(id=reservation_id)
+        statut_avant_historique = reservation.status
         taux_change = TauxChange.objects.get(id=2)
         taux = taux_change.montant
 
@@ -1078,6 +1082,7 @@ def confirme_reservation_view(request):
         )
 
 
+        enregistrer_historique_statut(reservation, "changement_statut", statut_avant_historique, "confirmee", "backoffice", did_by=did_by)
         return JsonResponse({'operation': "operation terminé"}, status=200)
 
     except Exception as e:
@@ -5200,6 +5205,9 @@ def add_reservation_post_view(request):
             promotion = promotions if promo_value and promo_value > client_red_pr else None
         )  
 
+        enregistrer_historique_statut(reservation, "creation", None, reservation.status,
+                                      "backoffice" if data.get("did_by") else "client", did_by=data.get("did_by"))
+
         montant_a_paye = to_pay if to_pay>0 else last_total
         dbg("26. reservation creee id:", reservation.id, "name:", reservation.name, "| montant_a_paye:", montant_a_paye)
 
@@ -5342,11 +5350,13 @@ def stripe_webhook_reservation_(request):
 
                 print(f"[DEBUG] status actuel = {reservation.status!r}")
                 if reservation.status != "confirmee":
+                    statut_avant_historique = reservation.status
                     reservation.status = "confirmee"
                     reservation.montant_paye = montant_paye_dec
                     reservation.reste_payer = float(reservation.total_reduit_euro) - float(montant_paye_dec)
                     reservation.save()
                     print("[DEBUG] ✅ status passé à 'confirmee' et sauvegardé")
+                    enregistrer_historique_statut(reservation, "changement_statut", statut_avant_historique, "confirmee", "systeme")
 
                     print(f"[DEBUG] parrain={reservation.parrain!r} feuil_red={reservation.feuil_red!r}")
                     if reservation.parrain and reservation.feuil_red != 0:
@@ -7339,11 +7349,19 @@ def cancel_do_view(request):
             )
             refund.save()
 
+        statut_avant_historique = reservation.status
         reservation.status = "annule"
         reservation.etat_reservation = "annule"
         reservation.annuler_raison = annuler_raison
         reservation.cancelation_date = timezone.now()
         reservation.save()
+        # Historique : back-office si l'appel vient de cancel-from-system (Odoo), sinon client (espace client)
+        if data.get("source_historique") == "backoffice":
+            enregistrer_historique_statut(reservation, "changement_statut", statut_avant_historique, "annule", "backoffice",
+                                          did_by=data.get("did_by"), raison=annuler_raison.name)
+        else:
+            enregistrer_historique_statut(reservation, "changement_statut", statut_avant_historique, "annule", "client",
+                                          raison=annuler_raison.name)
 
         cautions = None
         cautions = GestionCaution.objects.filter(reservation=reservation)

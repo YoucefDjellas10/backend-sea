@@ -6823,3 +6823,105 @@ def enregistrer_historique_options(reservation, avant):
         print(f"[HISTORIQUE] ERREUR options/protection reservation {getattr(reservation, 'id', None)} : {e}")
         import traceback
         traceback.print_exc()
+
+
+# ---------------------------------------------------------------------------
+# Historique du statut (création, confirmation, annulation)
+# Jamais bloquant : une erreur est seulement affichée (print), rien n'est annulé.
+# ---------------------------------------------------------------------------
+HISTORIQUE_LIBELLES_STATUT = {
+    "en_attend": "En attente",
+    "confirmee": "Confirmé",
+    "rejete": "Rejeté",
+    "annule": "Annulé",
+}
+
+
+def enregistrer_historique_statut(reservation, action, statut_avant, statut_apres, auteur_type, did_by=None, raison=None):
+    """
+    action : 'creation' ou 'changement_statut' ; auteur_type : 'client', 'backoffice' ou 'systeme'.
+    raison : nom de la raison d'annulation (2e ligne), sinon None.
+    """
+    try:
+        if statut_avant == statut_apres:
+            print(f"[HISTORIQUE] reservation {reservation.id} : statut inchangé ({statut_apres}), rien écrit")
+            return
+        from django.db import connection
+
+        user_id = None
+        client_id = None
+        auteur_nom = None
+        if auteur_type == "backoffice":
+            auteur_role = "Back-office"
+            if did_by not in (None, "", "None", "null"):
+                user_id = int(did_by)
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT p.name FROM res_users u JOIN res_partner p ON p.id = u.partner_id WHERE u.id = %s",
+                        [user_id],
+                    )
+                    row = cursor.fetchone()
+                    if row:
+                        auteur_nom = row[0]
+            if not auteur_nom:
+                auteur_nom = "Back-office"
+        elif auteur_type == "systeme":
+            auteur_nom = "Paiement en ligne"
+            auteur_role = "Confirmé par paiement"
+        else:
+            auteur_type = "client"
+            auteur_role = "Espace client"
+            client = reservation.client
+            client_id = client.id if client else None
+            if client:
+                prenom = (client.prenom or "").strip()
+                nom = (client.nom or "").strip()
+                if prenom and nom:
+                    auteur_nom = f"{prenom} {nom[0].upper()}."
+                else:
+                    auteur_nom = prenom or nom or None
+
+        date_action = timezone.now()
+        historique = ReservationHistorique.objects.create(
+            reservation_id=reservation.id,
+            date_action=date_action,
+            auteur_type=auteur_type,
+            user_id=user_id,
+            client_id=client_id,
+            auteur_nom=auteur_nom,
+            auteur_role=auteur_role,
+            action=action,
+            rubrique="statut",
+            create_uid=user_id,
+            create_date=date_action,
+            write_uid=user_id,
+            write_date=date_action,
+        )
+        lignes = [(
+            "status", "Statut du dossier",
+            HISTORIQUE_LIBELLES_STATUT.get(statut_avant, statut_avant) if statut_avant else None,
+            HISTORIQUE_LIBELLES_STATUT.get(statut_apres, statut_apres) if statut_apres else None,
+        )]
+        if raison:
+            lignes.append(("annuler_raison", "Raison d'annulation", None, raison))
+        for champ, libelle, valeur_avant, valeur_apres in lignes:
+            ReservationHistoriqueLigne.objects.create(
+                historique=historique,
+                champ=champ,
+                champ_libelle=libelle,
+                valeur_avant=valeur_avant,
+                valeur_apres=valeur_apres,
+                reservation_id=reservation.id,
+                date_action=date_action,
+                rubrique="statut",
+                auteur_type=auteur_type,
+                create_uid=user_id,
+                create_date=date_action,
+                write_uid=user_id,
+                write_date=date_action,
+            )
+        print(f"[HISTORIQUE] reservation {reservation.id} : {action} {statut_avant} -> {statut_apres} par {auteur_type} {auteur_nom}")
+    except Exception as e:
+        print(f"[HISTORIQUE] ERREUR statut reservation {getattr(reservation, 'id', None)} : {e}")
+        import traceback
+        traceback.print_exc()
