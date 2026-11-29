@@ -1197,7 +1197,7 @@ def combined_document_download(request):
         "SERVICE": livraison.lieu_depart.mobile,
         "NOM": livraison.nom,
         "PRÉNOM": livraison.prenom,
-        "DATE_DE_NAISSANCE": birthday_contract,
+        "DATE_DE_NAISSANCE": birthday,
         "DATE_PERMIS": permit_date_contract,
         "NOM_2EME_CONDUCTEUR": reservation.nom_nd_condicteur if reservation.nom_nd_condicteur else None,
         "Prenom_2EME_CONDUCTEUR":reservation.prenom_nd_condicteur if reservation.prenom_nd_condicteur else None,
