@@ -1114,6 +1114,7 @@ class Reservation(models.Model):
     total_reduit = models.IntegerField(editable=False)
     total_reduit_euro = models.DecimalField(max_digits=12, decimal_places=2, editable=False)
     total_revenue = models.FloatField()
+    total_refunds = models.FloatField(null=True, blank=True)
     montant_paye = models.FloatField()
     du_au = models.CharField(max_length=255, editable=False)
 

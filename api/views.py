@@ -8964,3 +8964,51 @@ def reservation_detail_view(request):
 
     return JsonResponse({"success": True, **payload}, status=200,
                         json_dumps_params={"ensure_ascii": False})
+
+
+# ---------------------------------------------------------------------------
+# Changer véhicule (appelé par Odoo) : contrat fixé côté Odoo, ne pas renommer
+# ---------------------------------------------------------------------------
+@csrf_exempt
+def verify_change_vehicule_view(request):
+    ref = request.GET.get("ref")
+    vehicule_id = request.GET.get("vehicule_id")
+    recalcul_tarif = request.GET.get("recalcul_tarif") or "no"
+    print(f"[CHANGER VEHICULE] verify ref={ref} vehicule_id={vehicule_id} recalcul={recalcul_tarif} did_by={request.GET.get('did_by')}")
+
+    vide = {"is_available": "no", "raison": "", "old_total": 0.0, "new_total": 0.0, "ecart": 0.0, "sens": "aucun"}
+    try:
+        reservation = Reservation.objects.filter(name=ref).first() if ref else None
+        if not reservation:
+            vide["raison"] = "Réservation introuvable."
+            return JsonResponse({"results": vide}, status=200, json_dumps_params={"ensure_ascii": False})
+        vehicule = Vehicule.objects.select_related('modele', 'categorie').filter(id=vehicule_id).first() if vehicule_id else None
+        if not vehicule:
+            vide["raison"] = "Véhicule introuvable."
+            vide["old_total"] = vide["new_total"] = round(float(reservation.total_reduit_euro or 0), 2)
+            return JsonResponse({"results": vide}, status=200, json_dumps_params={"ensure_ascii": False})
+
+        resultats = cv_verifier(reservation, vehicule, recalcul_tarif)
+        resultats.pop("_prix", None)
+        return JsonResponse({"results": resultats}, status=200, json_dumps_params={"ensure_ascii": False})
+    except Exception as e:
+        traceback.print_exc()
+        return JsonResponse({"error": str(e)}, status=500, json_dumps_params={"ensure_ascii": False})
+
+
+@csrf_exempt
+def change_vehicule_view(request):
+    ref = request.GET.get("ref")
+    vehicule_id = request.GET.get("vehicule_id")
+    recalcul_tarif = request.GET.get("recalcul_tarif") or "no"
+    did_by = request.GET.get("did_by")
+    print(f"[CHANGER VEHICULE] change ref={ref} vehicule_id={vehicule_id} recalcul={recalcul_tarif} did_by={did_by}")
+
+    if not ref or not vehicule_id:
+        return JsonResponse({"success": "no", "raison": "Paramètres ref et vehicule_id obligatoires."}, status=200, json_dumps_params={"ensure_ascii": False})
+    try:
+        resultat = cv_appliquer(ref, vehicule_id, recalcul_tarif, did_by)
+        return JsonResponse(resultat, status=200, json_dumps_params={"ensure_ascii": False})
+    except Exception as e:
+        traceback.print_exc()
+        return JsonResponse({"error": str(e)}, status=500, json_dumps_params={"ensure_ascii": False})

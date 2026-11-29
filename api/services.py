@@ -2870,7 +2870,7 @@ def appliquer_promo_dynamique(pourcentage_actuel, pourcentage_dyn, limite):
     return min(pourcentage_actuel + pourcentage_dyn, float(limite))
 
 
-def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_depart, date_retour, heure_retour, client_id, prime_code, country_code):
+def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_depart, date_retour, heure_retour, client_id, prime_code, country_code, vehicule_id_force=None, ignorer_solde=False):
     # PERF : cache des options pour CETTE recherche (même code + mêmes jours + même zone = même résultat)
     # Local à l'appel -> aucun partage entre utilisateurs simultanés.
     _cache_options = {}
@@ -3241,7 +3241,12 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 else : 
                     prime_red = 0
 
+        # Changement de véhicule (back-office) : pas de solde client, prix calculé pour un seul véhicule
+        if ignorer_solde:
+            client_sold = 0
         available_vehicles = get_available_vehicles(date_depart, heure_depart, date_retour, heure_retour, zone_id, lieu_depart_id, lieu_retour_id)
+        if vehicule_id_force:
+            available_vehicles = list(Vehicule.objects.filter(id=vehicule_id_force).select_related('modele', 'categorie'))
         # Promotion dynamique : pour chaque modèle, proposer en priorité un véhicule qui remplit un trou du planning
         vehicules_trou = vehicules_promo_dynamique(tarif_dyn, available_vehicles, recherche_debut_utc, recherche_fin_utc)
         available_vehicles = sorted(available_vehicles, key=lambda v: v.id not in vehicules_trou)
@@ -4627,7 +4632,12 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 else : 
                     prime_red = 0
 
+        # Changement de véhicule (back-office) : pas de solde client, prix calculé pour un seul véhicule
+        if ignorer_solde:
+            client_sold = 0
         available_vehicles = get_available_vehicles(date_depart, heure_depart, date_retour, heure_retour, zone_id,  lieu_depart_id, lieu_retour_id)
+        if vehicule_id_force:
+            available_vehicles = list(Vehicule.objects.filter(id=vehicule_id_force).select_related('modele', 'categorie'))
         # Promotion dynamique : pour chaque modèle, proposer en priorité un véhicule qui remplit un trou du planning
         vehicules_trou = vehicules_promo_dynamique(tarif_dyn, available_vehicles, recherche_debut_utc, recherche_fin_utc)
         available_vehicles = sorted(available_vehicles, key=lambda v: v.id not in vehicules_trou)
@@ -6324,3 +6334,386 @@ def enregistrer_historique_reservation(reservation, avant, apres, did_by):
                 write_date=date_action,
             )
         print(f"[HISTORIQUE] reservation {reservation.id} : {action} ({len(lignes)} ligne(s)) par {auteur_type} {auteur_nom}")
+
+
+# ---------------------------------------------------------------------------
+# Changer le véhicule d'une réservation (back-office Odoo)
+# Disponibilité : get_available_vehicles (même règle que search_result_vehicule)
+# Prix : search_result_vehicule (même calcul que la recherche), champs = ceux de add_reservation_post_view
+# ---------------------------------------------------------------------------
+CV_CODES_KLM = ["KLM_ILLIMITED", "KLM_ILLIMITED_B", "KLM_ILLIMITED_C"]
+
+
+def _cv_decimal(valeur):
+    return Decimal(str(round(float(valeur or 0), 2)))
+
+
+def _cv_local_naive(dt):
+    """Datetime de la base (UTC) -> heure locale Africa/Algiers sans fuseau."""
+    if timezone.is_naive(dt):
+        dt = make_aware(dt, dt_timezone.utc)
+    return timezone.localtime(dt).replace(tzinfo=None, second=0, microsecond=0)
+
+
+def cv_raison_indisponible(vehicule, debut_local, fin_local, zone_id):
+    """Texte affiché à l'agent quand get_available_vehicles ne renvoie pas le véhicule."""
+    if not vehicule.active_test:
+        return f"Le véhicule {vehicule.numero} n'est pas actif."
+    if vehicule.zone_id != int(zone_id):
+        return f"Le véhicule {vehicule.numero} n'est pas dans la zone de la réservation."
+    if vehicule.date_debut_service and vehicule.date_debut_service > debut_local.date():
+        return f"Le véhicule {vehicule.numero} n'est en service qu'à partir du {vehicule.date_debut_service.strftime('%d/%m/%Y')}."
+    blocage = BlockCar.objects.filter(
+        vehicule=vehicule,
+        date_from__lte=fin_local.date(),
+        date_to__gte=debut_local.date(),
+    ).first()
+    if blocage:
+        return f"Véhicule bloqué du {blocage.date_from.strftime('%d/%m/%Y')} au {blocage.date_to.strftime('%d/%m/%Y')}."
+    debut_aware = make_aware(debut_local)
+    fin_aware = make_aware(fin_local)
+    conflit = Reservation.objects.filter(
+        vehicule=vehicule,
+        status="confirmee",
+        etat_reservation__in=["reserve", "loue"],
+        date_heure_debut__lt=fin_aware + timedelta(hours=24),
+        date_heure_fin__gt=debut_aware - timedelta(hours=24),
+    ).order_by('date_heure_debut').first()
+    if conflit:
+        return (f"Réservation {conflit.name} du {_cv_local_naive(conflit.date_heure_debut).strftime('%d/%m')} "
+                f"au {_cv_local_naive(conflit.date_heure_fin).strftime('%d/%m')}")
+    return "Le véhicule n'est pas disponible sur cette période."
+
+
+def _cv_option_categorie(reservation, prefixe_champ, ancienne_option, codes, vehicule, total_days, avec_caution=False):
+    """
+    Options qui dépendent de la catégorie du véhicule (kilométrage illimité, protection) :
+    même option dans la catégorie du nouveau véhicule. Une option offerte (total 0) reste offerte.
+    """
+    if ancienne_option is None:
+        return {}
+    if ancienne_option.categorie_id == vehicule.categorie_id:
+        return {}
+    nouvelle_option = Options.objects.filter(
+        option_code__in=codes,
+        zone=reservation.zone,
+        categorie=vehicule.categorie,
+    ).first()
+    if not nouvelle_option:
+        raise ValueError(f"Option « {ancienne_option.name} » introuvable pour la catégorie du nouveau véhicule.")
+    offerte = not getattr(reservation, f"{prefixe_champ}_total")
+    prix = 0 if offerte else float(nouvelle_option.prix or 0)
+    total = 0 if offerte else (prix * total_days if nouvelle_option.type_tarif == "jour" else prix)
+    champ_prix = "opt_klm_price" if prefixe_champ == "opt_klm" else "opt_protection_price"
+    maj = {
+        prefixe_champ: nouvelle_option,
+        f"{prefixe_champ}_name": nouvelle_option.name,
+        champ_prix: prix,
+        f"{prefixe_champ}_total": _cv_decimal(total),
+    }
+    if avec_caution:
+        maj["opt_protection_caution"] = _cv_decimal(nouvelle_option.caution or 0)
+    return maj
+
+
+def cv_calculer_prix(reservation, vehicule, debut_local, fin_local):
+    """Nouveaux champs de prix (EUR) de la réservation avec le modèle du nouveau véhicule. N'écrit rien."""
+    resultats = search_result_vehicule(
+        reservation.lieu_depart_id,
+        reservation.lieu_retour_id,
+        debut_local.strftime("%Y-%m-%d"),
+        debut_local.strftime("%H:%M"),
+        fin_local.strftime("%Y-%m-%d"),
+        fin_local.strftime("%H:%M"),
+        reservation.client_id,
+        None,
+        None,
+        vehicule_id_force=vehicule.id,
+        ignorer_solde=True,
+    )
+    if not isinstance(resultats, list):
+        message = resultats.get("message") if isinstance(resultats, dict) else None
+        raise ValueError(f"Recalcul du tarif impossible : {message or 'aucun tarif trouvé'}.")
+    ligne = next((r for r in resultats if r.get("id") == vehicule.id), None)
+    if not ligne:
+        raise ValueError("Recalcul du tarif impossible : aucun tarif pour ce modèle sur cette période.")
+
+    total_days = (fin_local.date() - debut_local.date()).days
+    prix_jour = float(ligne["payer_maintenant"] or 0)
+
+    # Retour tardif : même règle que search_result_vehicule (déjà compris dans ligne["total"])
+    retour_tard = 0
+    heure_depart = debut_local.strftime("%H:%M")
+    heure_retour = fin_local.strftime("%H:%M")
+    duree = (float(heure_retour[:2]) + float(heure_retour[3:]) / 60) - (float(heure_depart[:2]) + float(heure_depart[3:]) / 60)
+    for supplement in Supplement.objects.filter(valeur__gt=0):
+        if duree > supplement.reatrd:
+            retour_tard += (prix_jour * supplement.valeur) / 100
+
+    # Options : on garde celles de la réservation ; kilométrage et protection suivent la catégorie
+    champs = {}
+    if reservation.opt_klm_id:
+        champs.update(_cv_option_categorie(reservation, "opt_klm", reservation.opt_klm, CV_CODES_KLM, vehicule, total_days))
+    if reservation.opt_protection_id and reservation.opt_protection.option_code:
+        famille = reservation.opt_protection.option_code.rsplit("_", 1)[0]  # BASE_P / STANDART_P / MAX_P
+        codes = [f"{famille}_1", f"{famille}_2", f"{famille}_3"]
+        champs.update(_cv_option_categorie(reservation, "opt_protection", reservation.opt_protection, codes, vehicule, total_days, avec_caution=True))
+
+    options_total = 0
+    for champ in ["opt_klm_total", "opt_payment_total", "opt_protection_total", "opt_nd_driver_total",
+                  "opt_plein_carburant_total", "opt_siege_a_total", "opt_siege_b_total", "opt_siege_c_total"]:
+        valeur = champs[champ] if champ in champs else getattr(reservation, champ)
+        options_total += float(valeur or 0)
+
+    # Solde : même montant que celui déjà utilisé par la réservation (minimum 5 €)
+    solde = float(reservation.solde_utilise or 0)
+    total_afficher = float(ligne["total"] or 0)
+    total_afficher_reduit = float(ligne["last_total"] or 0)
+    if solde > 0:
+        total_afficher_reduit = max(total_afficher_reduit - solde, 5)
+
+    total = total_afficher + options_total
+    total_reduit = total_afficher_reduit + options_total
+
+    # Réduction appliquée (mêmes valeurs que add_reservation_post_view)
+    percentage = float(ligne.get("percentage") or 0)
+    if ligne.get("is_prime"):
+        type_reduction = "prime_reduction"
+    elif ligne.get("is_promo_dynamique"):
+        type_reduction = "promotion_dynamique"
+    elif percentage > 0:
+        type_reduction = "promotion"
+    else:
+        type_reduction = None
+    promotion = None
+    if not ligne.get("is_prime") and ligne.get("promotion_name"):
+        promotion = Promotion.objects.filter(name=ligne.get("promotion_name"), active_passive=True).order_by('-id').first()
+
+    champs.update({
+        "prix_jour": _cv_decimal(prix_jour),
+        "nbr_jour_one": _cv_decimal(total_days),
+        "retour_tard": _cv_decimal(retour_tard),
+        "options_total": _cv_decimal(options_total),
+        "total_afficher": _cv_decimal(total_afficher),
+        "prix_jour_afficher": round(float(ligne["prix"] or 0), 2),
+        "total_afficher_reduit": _cv_decimal(total_afficher_reduit),
+        "prix_jour_afficher_reduit": round(total_afficher_reduit / total_days, 2) if total_days else 0,
+        "total": _cv_decimal(total),
+        "total_reduit": _cv_decimal(total_reduit),
+        "total_reduit_euro": round(total_reduit, 2),
+        "reduction": percentage if type_reduction else 0,
+        "type_reduction": type_reduction,
+        "valeur_reduction": int(round(percentage)) if type_reduction else 0,
+        "promotion": promotion,
+    })
+    return champs
+
+
+def cv_verifier(reservation, vehicule, recalcul_tarif):
+    """Vérification commune aux deux endpoints. N'écrit rien."""
+    reponse = {
+        "is_available": "no",
+        "raison": "",
+        "old_total": round(float(reservation.total_reduit_euro or 0), 2),
+        "new_total": round(float(reservation.total_reduit_euro or 0), 2),
+        "ecart": 0.0,
+        "sens": "aucun",
+        "refund_amount": 0.0,
+        "ancien_vehicule": reservation.vehicule.numero if reservation.vehicule else None,
+        "nouveau_vehicule": vehicule.numero,
+        "_prix": None,
+    }
+    if reservation.vehicule_id == vehicule.id:
+        reponse["raison"] = "Le véhicule choisi est déjà celui de la réservation."
+        return reponse
+
+    debut_local = _cv_local_naive(reservation.date_heure_debut)
+    fin_local = _cv_local_naive(reservation.date_heure_fin)
+    maintenant = _cv_local_naive(timezone.now())
+
+    # Location déjà commencée : le nouveau véhicule doit être libre à partir de maintenant
+    debut_verif = maintenant if debut_local < maintenant else debut_local
+    if debut_verif >= fin_local:
+        reponse["raison"] = "La location est déjà terminée."
+        return reponse
+
+    zone_id = reservation.lieu_depart.zone_id
+    disponibles = get_available_vehicles(
+        debut_verif.strftime("%Y-%m-%d"), debut_verif.strftime("%H:%M"),
+        fin_local.strftime("%Y-%m-%d"), fin_local.strftime("%H:%M"),
+        zone_id, reservation.lieu_depart_id, reservation.lieu_retour_id,
+    )
+    if vehicule.id not in [v.id for v in disponibles]:
+        reponse["raison"] = cv_raison_indisponible(vehicule, debut_verif, fin_local, zone_id)
+        print(f"[CHANGER VEHICULE] {reservation.name} -> {vehicule.numero} NON dispo : {reponse['raison']}")
+        return reponse
+
+    if recalcul_tarif == "yes":
+        try:
+            prix = cv_calculer_prix(reservation, vehicule, debut_local, fin_local)
+        except ValueError as e:
+            reponse["raison"] = str(e)
+            return reponse
+        new_total = round(float(prix["total_reduit_euro"]), 2)
+        ecart = round(new_total - reponse["old_total"], 2)
+        montant_paye = float(reservation.montant_paye or 0)
+        reponse["new_total"] = new_total
+        reponse["ecart"] = ecart
+        reponse["_prix"] = prix
+        # Remboursement seulement si le client a déjà payé plus que le nouveau total
+        if ecart < 0 and montant_paye > new_total:
+            reponse["sens"] = "rembourser"
+            reponse["refund_amount"] = round(montant_paye - new_total, 2)
+        elif ecart > 0:
+            reponse["sens"] = "payer"
+
+    reponse["is_available"] = "yes"
+    print(f"[CHANGER VEHICULE] {reservation.name} -> {vehicule.numero} dispo | old={reponse['old_total']} new={reponse['new_total']} sens={reponse['sens']}")
+    return reponse
+
+
+def enregistrer_historique_changement_vehicule(reservation, ancien_vehicule, nouveau_vehicule, did_by, total_avant=None, total_apres=None):
+    """INSERT dans reservation_historique / reservation_historique_ligne. Renvoie l'id de l'action."""
+    from django.db import connection
+
+    user_id = int(did_by) if did_by not in (None, "", "None", "null") else None
+    auteur_nom = None
+    if user_id:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT p.name FROM res_users u JOIN res_partner p ON p.id = u.partner_id WHERE u.id = %s",
+                [user_id],
+            )
+            row = cursor.fetchone()
+            if row:
+                auteur_nom = row[0]
+
+    date_action = timezone.now()
+    historique = ReservationHistorique.objects.create(
+        reservation_id=reservation.id,
+        date_action=date_action,
+        auteur_type="backoffice",
+        user_id=user_id,
+        client_id=None,
+        auteur_nom=auteur_nom,
+        auteur_role="Back-office",
+        action="changement_vehicule",
+        rubrique="vehicule",
+        create_uid=user_id,
+        create_date=date_action,
+        write_uid=user_id,
+        write_date=date_action,
+    )
+    lignes = [
+        ("vehicule", "Véhicule",
+         ancien_vehicule.numero if ancien_vehicule else None, nouveau_vehicule.numero),
+        ("modele", "Modèle",
+         ancien_vehicule.modele.name if ancien_vehicule and ancien_vehicule.modele else None,
+         nouveau_vehicule.modele.name if nouveau_vehicule.modele else None),
+    ]
+    if total_avant is not None and total_apres is not None and round(float(total_apres) - float(total_avant), 2) != 0:
+        lignes.append(("total_reduit_euro", "Total (EUR)", f"{float(total_avant):.2f}", f"{float(total_apres):.2f}"))
+    for champ, libelle, avant, apres in lignes:
+        ReservationHistoriqueLigne.objects.create(
+            historique=historique,
+            champ=champ,
+            champ_libelle=libelle,
+            valeur_avant=avant,
+            valeur_apres=apres,
+            reservation_id=reservation.id,
+            date_action=date_action,
+            rubrique="vehicule",
+            auteur_type="backoffice",
+            create_uid=user_id,
+            create_date=date_action,
+            write_uid=user_id,
+            write_date=date_action,
+        )
+    return historique.id
+
+
+def cv_appliquer(ref, vehicule_id, recalcul_tarif, did_by):
+    """Applique le changement de véhicule dans une seule transaction (verrou + revérification)."""
+    with transaction.atomic():
+        reservation = Reservation.objects.select_for_update().filter(name=ref).first()
+        if not reservation:
+            return {"success": "no", "raison": "Réservation introuvable."}
+        vehicule = Vehicule.objects.select_for_update(of=('self',)).select_related('modele', 'categorie').filter(id=vehicule_id).first()
+        if not vehicule:
+            return {"success": "no", "raison": "Véhicule introuvable."}
+        # Verrou sur les réservations du nouveau véhicule
+        list(Reservation.objects.select_for_update().filter(vehicule=vehicule).values_list('id', flat=True))
+
+        verif = cv_verifier(reservation, vehicule, recalcul_tarif)
+        if verif["is_available"] != "yes":
+            return {"success": "no", "raison": verif["raison"]}
+
+        ancien_vehicule = reservation.vehicule
+        total_avant = float(reservation.total_reduit_euro or 0)
+
+        champs = {
+            "vehicule": vehicule,
+            "modele": vehicule.modele,
+            "categorie": vehicule.categorie,
+            "carburant": vehicule.carburant,
+            "model_name": vehicule.model_name,
+            "marketing_text_fr": vehicule.marketing_text_fr,
+            "photo_link": vehicule.photo_link,
+            "photo_link_nd": vehicule.photo_link_nd,
+            "nombre_deplace": vehicule.nombre_deplace,
+            "nombre_de_porte": vehicule.nombre_de_porte,
+            "nombre_de_bagage": vehicule.nombre_de_bagage,
+            "boite_vitesse": vehicule.boite_vitesse,
+            "age_min": vehicule.age_min,
+            "date_debut_service": vehicule.date_debut_service,
+            "date_fin_service": vehicule.date_fin_service,
+            "matricule": vehicule.matricule,
+            "numero": vehicule.numero,
+        }
+        if recalcul_tarif == "yes" and verif["_prix"]:
+            champs.update(verif["_prix"])
+        for champ, valeur in champs.items():
+            setattr(reservation, champ, valeur)
+
+        if recalcul_tarif == "yes" and verif["_prix"]:
+            reservation.reste_payer = round(
+                float(reservation.total_reduit_euro or 0)
+                - float(reservation.total_revenue or 0)
+                + float(reservation.total_refunds or 0)
+                + float(reservation.total_penalites_livraison or 0)
+                + float(reservation.total_degradation_limit or 0), 2)
+            champs["reste_payer"] = reservation.reste_payer
+
+        reservation.save(update_fields=list(champs.keys()))
+
+        # Copies du véhicule dans les tables liées
+        Prolongation.objects.filter(reservation=reservation).update(
+            vehicule=vehicule, modele=vehicule.modele, categorie=vehicule.categorie)
+        Livraison.objects.filter(reservation=reservation).update(
+            vehicule=vehicule, modele=vehicule.modele, carburant=vehicule.carburant)
+
+        # Remboursement (comme verify_and_do) si le client a payé plus que le nouveau total
+        if verif["refund_amount"] and verif["refund_amount"] > 0:
+            RefundTable.objects.create(
+                reservation=reservation,
+                amount=_cv_decimal(verif["refund_amount"]),
+                status="en_attent",
+                date=None,
+                action_date=datetime.now(),
+                note="Changement de véhicule",
+            )
+
+        historique_id = enregistrer_historique_changement_vehicule(
+            reservation, ancien_vehicule, vehicule, did_by,
+            total_avant if recalcul_tarif == "yes" else None,
+            reservation.total_reduit_euro if recalcul_tarif == "yes" else None,
+        )
+        print(f"[CHANGER VEHICULE] {reservation.name} : {ancien_vehicule.numero if ancien_vehicule else None} -> {vehicule.numero} OK | historique {historique_id}")
+
+        return {
+            "success": "yes",
+            "ecart": verif["ecart"],
+            "sens": verif["sens"],
+            "refund_amount": verif["refund_amount"],
+            "historique_id": historique_id,
+        }
