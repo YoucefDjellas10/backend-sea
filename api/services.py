@@ -1434,10 +1434,11 @@ def ma_reservation_detail(ref, email, country_code):
         else:
             taux_recap = 1
 
-        if ma_reservation.categorie_client:
+        # Catégorie actuelle du client (champ client de la réservation)
+        if ma_reservation.client and ma_reservation.client.categorie_client:
             recap_categorie_client = {
-                "id": ma_reservation.categorie_client.id,
-                "name": ma_reservation.categorie_client.name,
+                "id": ma_reservation.client.categorie_client.id,
+                "name": ma_reservation.client.categorie_client.name,
             }
         else:
             recap_categorie_client = None
