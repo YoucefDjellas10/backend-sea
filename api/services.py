@@ -1428,21 +1428,6 @@ def ma_reservation_detail(ref, email, country_code):
 
         free_options = free_options_f(ma_reservation.client.id if ma_reservation.client else None)
 
-        # Options gratuites selon la catégorie du client (free_options_f) -> affichées OFFERT dans le recap
-        if free_options and isinstance(free_options, list):
-            free_options_recap = free_options[0]
-        else:
-            free_options_recap = {}
-
-        option_gratuite_deuxieme_conducteur = free_options_recap.get("option_one") == True
-        option_gratuite_plein_carburant = free_options_recap.get("option_two") == True
-        option_gratuite_siege_bebe_5 = free_options_recap.get("option_three") == True
-        option_gratuite_siege_bebe_13 = free_options_recap.get("option_four") == True
-        option_gratuite_siege_bebe_18 = free_options_recap.get("option_five") == True
-        option_gratuite_paiement = free_options_recap.get("option_six") == True
-        option_gratuite_klm_illimite = free_options_recap.get("option_seven") == True
-        option_gratuite_protection_maximale = free_options_recap.get("option_eight") == True
-
         # ══════════════ RECAP (mêmes attributs que search_result_vehicule) ══════════════
         if country_code == "DZ":
             taux_recap = float(TauxChange.objects.filter(id=2).first().montant)
@@ -1479,8 +1464,8 @@ def ma_reservation_detail(ref, email, country_code):
                 "badge": None,
             }
         elif option_payment:
-            if ma_reservation.opt_payment_total and not option_gratuite_paiement:
-                recap_type_de_paiement_total = round(float(ma_reservation.opt_payment_total) * taux_recap, 2)
+            if ma_reservation.opt_payment_price:
+                recap_type_de_paiement_total = round(float(ma_reservation.opt_payment_total or 0) * taux_recap, 2)
                 recap_type_de_paiement_color = "black"
                 recap_type_de_paiement_badge = None
             else:
@@ -1510,8 +1495,8 @@ def ma_reservation_detail(ref, email, country_code):
                 "badge": recap_type_de_paiement_badge,
             }
         else:
-            if ma_reservation.opt_payment_total and not option_gratuite_paiement:
-                recap_type_de_paiement_total = round(float(ma_reservation.opt_payment_total) * taux_recap, 2)
+            if ma_reservation.opt_payment_price:
+                recap_type_de_paiement_total = round(float(ma_reservation.opt_payment_total or 0) * taux_recap, 2)
                 recap_type_de_paiement_color = "black"
                 recap_type_de_paiement_badge = None
             else:
@@ -1547,8 +1532,8 @@ def ma_reservation_detail(ref, email, country_code):
         if not ma_reservation.opt_plein_carburant_name:
             recap_plein_carburant = False
         else:
-            if ma_reservation.opt_plein_carburant_total and not option_gratuite_plein_carburant:
-                recap_plein_carburant_total = round(float(ma_reservation.opt_plein_carburant_total) * taux_recap, 2)
+            if ma_reservation.opt_plein_carburant_prix:
+                recap_plein_carburant_total = round(float(ma_reservation.opt_plein_carburant_total or 0) * taux_recap, 2)
                 recap_plein_carburant_color = "black"
                 recap_plein_carburant_badge = None
             else:
@@ -1596,8 +1581,8 @@ def ma_reservation_detail(ref, email, country_code):
         if not ma_reservation.opt_klm_name:
             recap_klm_illimite = False
         else:
-            if ma_reservation.opt_klm_total and not option_gratuite_klm_illimite:
-                recap_klm_illimite_total = round(float(ma_reservation.opt_klm_total) * taux_recap, 2)
+            if ma_reservation.opt_klm_price:
+                recap_klm_illimite_total = round(float(ma_reservation.opt_klm_total or 0) * taux_recap, 2)
                 recap_klm_illimite_color = "black"
                 recap_klm_illimite_badge = None
             else:
@@ -1645,8 +1630,8 @@ def ma_reservation_detail(ref, email, country_code):
         if not ma_reservation.opt_nd_driver_name:
             recap_deuxieme_conducteur = False
         else:
-            if ma_reservation.opt_nd_driver_total and not option_gratuite_deuxieme_conducteur:
-                recap_deuxieme_conducteur_total = round(float(ma_reservation.opt_nd_driver_total) * taux_recap, 2)
+            if ma_reservation.opt_nd_driver_price:
+                recap_deuxieme_conducteur_total = round(float(ma_reservation.opt_nd_driver_total or 0) * taux_recap, 2)
                 recap_deuxieme_conducteur_color = "black"
                 recap_deuxieme_conducteur_badge = None
             else:
@@ -1694,8 +1679,8 @@ def ma_reservation_detail(ref, email, country_code):
         if not ma_reservation.opt_siege_a_name:
             recap_siege_bebe_5 = False
         else:
-            if ma_reservation.opt_siege_a_total and not option_gratuite_siege_bebe_5:
-                recap_siege_bebe_5_total = round(float(ma_reservation.opt_siege_a_total) * taux_recap, 2)
+            if ma_reservation.opt_siege_a_prix:
+                recap_siege_bebe_5_total = round(float(ma_reservation.opt_siege_a_total or 0) * taux_recap, 2)
                 recap_siege_bebe_5_color = "black"
                 recap_siege_bebe_5_badge = None
             else:
@@ -1743,8 +1728,8 @@ def ma_reservation_detail(ref, email, country_code):
         if not ma_reservation.opt_siege_b_name:
             recap_siege_bebe_13 = False
         else:
-            if ma_reservation.opt_siege_b_total and not option_gratuite_siege_bebe_13:
-                recap_siege_bebe_13_total = round(float(ma_reservation.opt_siege_b_total) * taux_recap, 2)
+            if ma_reservation.opt_siege_b_prix:
+                recap_siege_bebe_13_total = round(float(ma_reservation.opt_siege_b_total or 0) * taux_recap, 2)
                 recap_siege_bebe_13_color = "black"
                 recap_siege_bebe_13_badge = None
             else:
@@ -1792,8 +1777,8 @@ def ma_reservation_detail(ref, email, country_code):
         if not ma_reservation.opt_siege_c_name:
             recap_siege_bebe_18 = False
         else:
-            if ma_reservation.opt_siege_c_total and not option_gratuite_siege_bebe_18:
-                recap_siege_bebe_18_total = round(float(ma_reservation.opt_siege_c_total) * taux_recap, 2)
+            if ma_reservation.opt_siege_c_prix:
+                recap_siege_bebe_18_total = round(float(ma_reservation.opt_siege_c_total or 0) * taux_recap, 2)
                 recap_siege_bebe_18_color = "black"
                 recap_siege_bebe_18_badge = None
             else:
@@ -1854,7 +1839,7 @@ def ma_reservation_detail(ref, email, country_code):
                 # Protection basique : toujours son total, sans catégorie client
                 recap_protection_basique_total = round(float(ma_reservation.opt_protection_total or 0) * taux_recap, 2)
 
-                if recap_protection_basique_total:
+                if ma_reservation.opt_protection_price:
                     recap_protection_basique_color = "black"
                 else:
                     recap_protection_basique_color = "green"
@@ -1866,8 +1851,8 @@ def ma_reservation_detail(ref, email, country_code):
                     "badge": None,
                 }
             elif "STANDART" in protection_code:
-                if ma_reservation.opt_protection_total:
-                    recap_protection_standard_total = round(float(ma_reservation.opt_protection_total) * taux_recap, 2)
+                if ma_reservation.opt_protection_price:
+                    recap_protection_standard_total = round(float(ma_reservation.opt_protection_total or 0) * taux_recap, 2)
                     recap_protection_standard_color = "black"
                 else:
                     recap_protection_standard_color = "green"
@@ -1882,8 +1867,8 @@ def ma_reservation_detail(ref, email, country_code):
                     "badge": None,
                 }
             elif "MAX" in protection_code:
-                if ma_reservation.opt_protection_total and not option_gratuite_protection_maximale:
-                    recap_protection_maximale_total = round(float(ma_reservation.opt_protection_total) * taux_recap, 2)
+                if ma_reservation.opt_protection_price:
+                    recap_protection_maximale_total = round(float(ma_reservation.opt_protection_total or 0) * taux_recap, 2)
                     recap_protection_maximale_color = "black"
                 else:
                     recap_protection_maximale_color = "green"
