@@ -4227,6 +4227,14 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                     if cumul and base_location > 0:
                         solde_consomme = total_avant_solde - float(total_red)
                         percentage = round((float(montant_promotion) + solde_consomme) * 100 / base_location, 2)
+                    # Solde réellement consommé sur cette location : le reste du solde est conservé pour le client
+                    solde_consomme = max(total_avant_solde - float(total_red), 0)
+                    solde_anterieur = round(solde_consomme, 2)
+                    if not cumul:
+                        montant_promotion = solde_anterieur
+                        percentage = round(solde_consomme * 100 / float(total_brut), 2) if float(total_brut) > 0 else 0
+                    # Pourcentage affiché plafonné à 100 %
+                    percentage = min(float(percentage), 100)
                 
                 if int(prime_red) > 0 :
                     promotion = "yes"
@@ -5615,6 +5623,14 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                     if cumul and base_location > 0:
                         solde_consomme = total_avant_solde - float(total_red)
                         percentage = round((float(montant_promotion) + solde_consomme) * 100 / base_location, 2)
+                    # Solde réellement consommé sur cette location : le reste du solde est conservé pour le client
+                    solde_consomme = max(total_avant_solde - float(total_red), 0)
+                    solde_anterieur = round(solde_consomme, 2)
+                    if not cumul:
+                        montant_promotion = solde_anterieur
+                        percentage = round(solde_consomme * 100 / float(total_brut), 2) if float(total_brut) > 0 else 0
+                    # Pourcentage affiché plafonné à 100 %
+                    percentage = min(float(percentage), 100)
                 
                 if int(prime_red) > 0 :
                     promotion = "yes"
