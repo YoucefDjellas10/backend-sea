@@ -1153,7 +1153,10 @@ def verify_and_calculate(ref, lieu_depart, lieu_retour, date_depart, heure_depar
             if retour_anticipe:
                 # Pas de recalcul du prix : seulement suppléments d'heure + livraison non payés
                 diff_supp = supp_new - float(record.supplements or 0)
-                if diff_supp < 0:
+                supp_two_montant = float(supplements_two.montant) if supplements_two else 0
+                print(f"*** [RETOUR AVANCE] supp_two_montant = {supp_two_montant}")
+                # Supplément compté seulement si la diff est positive ET le retour tombe dans une tranche supplément (supp_two > 0)
+                if diff_supp < 0 or supp_two_montant <= 0:
                     diff_supp = 0
                 diff_livraison = livraison_new - float(record.frais_de_livraison or 0)
                 if diff_livraison < 0:
