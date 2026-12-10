@@ -117,7 +117,7 @@ ul li::before {
         <table class="det" style="width:100%; border-collapse:collapse; margin-top:7px; background-color:#f9f9f9; border:1px solid rgba(86,116,152,.25); border-radius:8px;">
             <tr>
                 <td class="l">Modèle</td><td class="v">{{ NOM_VEHICULE }}</td>
-                <td class="l">Mode de paiement</td><td class="v">Espèce à la prise</td>
+                {% if RESTE_PAYE %}<td class="l">Mode de paiement</td><td class="v">Espèce à la prise</td>{% else %}<td class="l"></td><td class="v"></td>{% endif %}
             </tr>
             <tr>
                 <td class="l">Période</td>

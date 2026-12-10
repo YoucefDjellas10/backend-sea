@@ -1249,7 +1249,10 @@ def combined_document_download(request):
     ''')
 
     # Générer les PDFs séparément
-    confirmation_pdf = HTML(string=confirmation_html_string).write_pdf(stylesheets=[css_with_margins])
+    # Confirmation : nouveau document par categorie (confirmation_category_download)
+    request.GET = request.GET.copy()
+    request.GET["resrevation_id"] = str(reservation.id)
+    confirmation_pdf = confirmation_category_download(request).content
     contract_pdf = HTML(string=contract_html_string).write_pdf(stylesheets=[css_with_margins])
     poncarte_pdf = HTML(string=poncarte_html).write_pdf(stylesheets=[css_no_margins])
 
@@ -1273,6 +1276,9 @@ def combined_document_download(request):
     return response
 
 def confirmation_download(request):
+    # Remplace par la nouvelle confirmation par categorie (ancien code garde en dessous, non execute)
+    return confirmation_category_download(request)
+
     resrevation_id = request.GET.get("resrevation_id")
 
     if not resrevation_id : 
@@ -1410,13 +1416,13 @@ def confirmation_category_download(request):
     reservation = livraison
 
     birthday_date = livraison.client.date_de_naissance
-    birthday = birthday_date.strftime("%d %B %Y") if birthday_date else None
+    birthday = birthday_date.strftime("%d/%m/%Y") if birthday_date else None
 
     permis = livraison.client.date_de_permis
-    permit_date = permis.strftime("%B/%Y") if permis else None
+    permit_date = permis.strftime("%d/%m/%Y") if permis else None
 
     permis_nd = reservation.date_de_permis if reservation.date_de_permis else None
-    permit_date_nd = permis_nd.strftime("%B/%Y") if permis_nd else None
+    permit_date_nd = permis_nd.strftime("%d/%m/%Y") if permis_nd else None
 
     # Montants en DZD : total_reduit_euro x taux (TauxChange id=2)
     taux_change = TauxChange.objects.get(id=2)
@@ -1521,7 +1527,7 @@ def confirmation_category_download(request):
         "DATE_PERMIS": permit_date if permit_date else "",
         "NOM_2EME_CONDUCTEUR": reservation.nom_nd_condicteur if reservation.nom_nd_condicteur else "",
         "Prenom_2EME_CONDUCTEUR": reservation.prenom_nd_condicteur if reservation.prenom_nd_condicteur else "",
-        "BIRTHDAY_2EME_CONDUCTEUR": reservation.date_nd_condicteur if reservation.date_nd_condicteur else "",
+        "BIRTHDAY_2EME_CONDUCTEUR": reservation.date_nd_condicteur.strftime("%d/%m/%Y") if reservation.date_nd_condicteur and hasattr(reservation.date_nd_condicteur, "strftime") else (reservation.date_nd_condicteur or ""),
         "DATE_PERMIS_2EME": permit_date_nd if permit_date_nd else "",
         "DATE_DEPART": livraison.date_depart_char,
         "HEURE_DEPART": livraison.heure_depart_char,
