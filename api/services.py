@@ -4168,7 +4168,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 if promotion == "yes" and not is_prime and not promo_code_fidelite:
                     recap_promotion = {
                         "is_promotion": True,
-                        "pourcentage": promotion_value,
+                        "pourcentage": round(float(promotion_value), 2),
                         "valeur": round(float(montant_promotion), 2),
                         "name": {
                             "fr": promotion_name,
@@ -4192,7 +4192,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
 
                     recap_code_fidelite = {
                         "is_code_fidelite": True,
-                        "pourcentage": client_pr,
+                        "pourcentage": round(float(client_pr), 2),
                         "valeur": round(float(montant_code_prime), 2),
                         "categorie_client": recap_categorie_client,
                         "name": {
@@ -4206,7 +4206,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 elif promo_code_fidelite:
                     recap_code_fidelite = {
                         "is_code_fidelite": True,
-                        "pourcentage": promotion_value,
+                        "pourcentage": round(float(promotion_value), 2),
                         "valeur": round(float(montant_promotion), 2),
                         "categorie_client": recap_categorie_client,
                         "name": {
@@ -5584,7 +5584,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 if promotion == "yes" and not is_prime and not promo_code_fidelite:
                     recap_promotion = {
                         "is_promotion": True,
-                        "pourcentage": promotion_value,
+                        "pourcentage": round(float(promotion_value), 2),
                         "valeur": round(float(montant_promotion), 2),
                         "name": {
                             "fr": promotion_name,
@@ -5608,7 +5608,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
 
                     recap_code_fidelite = {
                         "is_code_fidelite": True,
-                        "pourcentage": client_pr,
+                        "pourcentage": round(float(client_pr), 2),
                         "valeur": round(float(montant_code_prime), 2),
                         "categorie_client": recap_categorie_client,
                         "name": {
@@ -5622,7 +5622,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 elif promo_code_fidelite:
                     recap_code_fidelite = {
                         "is_code_fidelite": True,
-                        "pourcentage": promotion_value,
+                        "pourcentage": round(float(promotion_value), 2),
                         "valeur": round(float(montant_promotion), 2),
                         "categorie_client": recap_categorie_client,
                         "name": {
