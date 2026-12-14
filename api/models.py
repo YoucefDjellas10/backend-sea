@@ -966,6 +966,7 @@ class Promotion(models.Model):
     categorie_two = models.ForeignKey('CategorieClient', on_delete=models.SET_NULL, related_name='promo_categorie_two', db_column='categorie_two', verbose_name="Catégorie", null=True, blank=True)
     categorie_three = models.ForeignKey('CategorieClient', on_delete=models.SET_NULL, related_name='promo_categorie_three', db_column='categorie_three', verbose_name="Catégorie", null=True, blank=True)
     categorie_four = models.ForeignKey('CategorieClient', on_delete=models.SET_NULL, related_name='promo_categorie_four', db_column='categorie_four', verbose_name="Catégorie", null=True, blank=True)
+    code_fidelite = models.BooleanField(default=False, verbose_name="Code fidélité")
 
     class Meta:
         db_table = 'promotion'

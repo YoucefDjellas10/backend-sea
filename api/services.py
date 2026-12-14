@@ -1909,6 +1909,22 @@ def ma_reservation_detail(ref, email, country_code):
         pourcentage_reduction = float(ma_reservation.valeur_reduction or 0)
         tarif_location = float(ma_reservation.prix_jour or 0) * float(ma_reservation.nbr_jour_reservation or 0) * taux_recap
 
+        # Répartition du pourcentage entre les lignes du recap
+        # Offre dynamique : "valeur_reduction" = % total, "reduction" = % de base (fidélité, ou promo si la FK promotion est remplie)
+        # -> la base va sur sa ligne (Code fidélité / Promotion), le reste va sur Offre Dynamique
+        if ma_reservation.type_reduction == "promotion_dynamique":
+            pourcentage_base = min(float(ma_reservation.reduction or 0), pourcentage_reduction)
+            pourcentage_dynamique = pourcentage_reduction - pourcentage_base
+            if ma_reservation.promotion:
+                type_base = "promotion"
+            else:
+                type_base = "prime_reduction"
+        else:
+            pourcentage_base = pourcentage_reduction
+            pourcentage_dynamique = 0
+            type_base = ma_reservation.type_reduction
+
+
         # Nom de la promotion : depuis la promotion liée à la réservation (nom français pour les 3 langues)
         if ma_reservation.promotion:
             recap_promotion_name = {
@@ -1923,12 +1939,18 @@ def ma_reservation_detail(ref, email, country_code):
                 "ar": "تخفيض",
             }
 
+        # Promo marquée "code fidélité" dans Odoo : affichée comme Code fidélité (pas le nom de la promo)
+        if type_base == "promotion" and ma_reservation.promotion and ma_reservation.promotion.code_fidelite:
+            promo_code_fidelite = True
+        else:
+            promo_code_fidelite = False
+
         # Promotion classique : seulement si type_reduction == "promotion"
-        if ma_reservation.type_reduction == "promotion" and pourcentage_reduction > 0:
+        if type_base == "promotion" and pourcentage_base > 0 and not promo_code_fidelite:
             recap_promotion = {
                 "is_promotion": True,
-                "pourcentage": round(pourcentage_reduction, 2),
-                "valeur": round(tarif_location * pourcentage_reduction / 100, 2),
+                "pourcentage": round(pourcentage_base, 2),
+                "valeur": round(tarif_location * pourcentage_base / 100, 2),
                 "name": recap_promotion_name,
                 "color": "green",
                 "badge": None,
@@ -1939,8 +1961,8 @@ def ma_reservation_detail(ref, email, country_code):
             }
 
         # Code fidélité : seulement si type_reduction == "prime_reduction"
-        if ma_reservation.type_reduction == "prime_reduction" and pourcentage_reduction > 0:
-            recap_code_fidelite_valeur = round(tarif_location * pourcentage_reduction / 100, 2)
+        if type_base == "prime_reduction" and pourcentage_base > 0:
+            recap_code_fidelite_valeur = round(tarif_location * pourcentage_base / 100, 2)
 
             if recap_code_fidelite_valeur > 0:
                 recap_code_fidelite_color = "green"
@@ -1949,7 +1971,7 @@ def ma_reservation_detail(ref, email, country_code):
 
             recap_code_fidelite = {
                 "is_code_fidelite": True,
-                "pourcentage": round(pourcentage_reduction, 2),
+                "pourcentage": round(pourcentage_base, 2),
                 "valeur": recap_code_fidelite_valeur,
                 "categorie_client": recap_categorie_client,
                 "name": {
@@ -1960,17 +1982,31 @@ def ma_reservation_detail(ref, email, country_code):
                 "color": recap_code_fidelite_color,
                 "badge": None,
             }
+        elif promo_code_fidelite and pourcentage_base > 0:
+            recap_code_fidelite = {
+                "is_code_fidelite": True,
+                "pourcentage": round(pourcentage_base, 2),
+                "valeur": round(tarif_location * pourcentage_base / 100, 2),
+                "categorie_client": recap_categorie_client,
+                "name": {
+                    "fr": "Code fidélité",
+                    "en": "Loyalty code",
+                    "ar": "رمز الوفاء",
+                },
+                "color": "green",
+                "badge": None,
+            }
         else:
             recap_code_fidelite = {
                 "is_code_fidelite": False,
             }
 
         # Offre dynamique : seulement si type_reduction == "promotion_dynamique"
-        if ma_reservation.type_reduction == "promotion_dynamique" and pourcentage_reduction > 0:
+        if ma_reservation.type_reduction == "promotion_dynamique" and pourcentage_dynamique > 0:
             recap_offre_dynamique = {
                 "is_offre_dynamique": True,
-                "pourcentage": round(pourcentage_reduction, 2),
-                "valeur": round(tarif_location * pourcentage_reduction / 100, 2),
+                "pourcentage": round(pourcentage_dynamique, 2),
+                "valeur": round(tarif_location * pourcentage_dynamique / 100, 2),
                 "name": {
                     "fr": "Offre Dynamique",
                     "en": "Dynamic Offer",
@@ -4122,8 +4158,14 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                     total_red = total_brut
                     prix_unitaire_red = prix_unitaire
 
+                # Promo marquée "code fidélité" dans Odoo : affichée comme Code fidélité (pas le nom de la promo)
+                if promotion == "yes" and not is_prime and promotions is not None and promotions.code_fidelite:
+                    promo_code_fidelite = True
+                else:
+                    promo_code_fidelite = False
+
                 # Promotion classique uniquement (sans la promotion dynamique)
-                if promotion == "yes" and not is_prime:
+                if promotion == "yes" and not is_prime and not promo_code_fidelite:
                     recap_promotion = {
                         "is_promotion": True,
                         "pourcentage": promotion_value,
@@ -4161,6 +4203,20 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                         "color": recap_code_fidelite_color,
                         "badge": None,
                     }
+                elif promo_code_fidelite:
+                    recap_code_fidelite = {
+                        "is_code_fidelite": True,
+                        "pourcentage": promotion_value,
+                        "valeur": round(float(montant_promotion), 2),
+                        "categorie_client": recap_categorie_client,
+                        "name": {
+                            "fr": "Code fidélité",
+                            "en": "Loyalty code",
+                            "ar": "رمز الوفاء",
+                        },
+                        "color": "green",
+                        "badge": None,
+                    }
                 else:
                     recap_code_fidelite = {
                         "is_code_fidelite": False,
@@ -4170,7 +4226,10 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 pourcentage_avant_dyn = float(percentage or 0)
                 montant_avant_dyn = float(montant_promotion or 0)
                 is_promo_dynamique = False
-                promo_name_vehicule = promotion_name
+                if promo_code_fidelite:
+                    promo_name_vehicule = "Code fidélité"
+                else:
+                    promo_name_vehicule = promotion_name
                 # PERF : même règle que promo_dynamique_pourcentage, via vehicules_trou (calculé une fois)
                 pourcentage_dyn = float(tarif_dyn.pourcentage) if vehicle.id in vehicules_trou else 0
                 nouveau_pourcentage = appliquer_promo_dynamique(percentage, pourcentage_dyn, tarif_dyn.limit_pourcentage if tarif_dyn else None)
@@ -5515,8 +5574,14 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                     montant_code_prime = 0
                     total_red = total_brut
                     prix_unitaire_red = prix_unitaire
+                # Promo marquée "code fidélité" dans Odoo : affichée comme Code fidélité (pas le nom de la promo)
+                if promotion == "yes" and not is_prime and promotions is not None and promotions.code_fidelite:
+                    promo_code_fidelite = True
+                else:
+                    promo_code_fidelite = False
+
                 # Promotion classique uniquement (sans la promotion dynamique)
-                if promotion == "yes" and not is_prime:
+                if promotion == "yes" and not is_prime and not promo_code_fidelite:
                     recap_promotion = {
                         "is_promotion": True,
                         "pourcentage": promotion_value,
@@ -5554,6 +5619,20 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                         "color": recap_code_fidelite_color,
                         "badge": None,
                     }
+                elif promo_code_fidelite:
+                    recap_code_fidelite = {
+                        "is_code_fidelite": True,
+                        "pourcentage": promotion_value,
+                        "valeur": round(float(montant_promotion), 2),
+                        "categorie_client": recap_categorie_client,
+                        "name": {
+                            "fr": "Code fidélité",
+                            "en": "Loyalty code",
+                            "ar": "رمز الوفاء",
+                        },
+                        "color": "green",
+                        "badge": None,
+                    }
                 else:
                     recap_code_fidelite = {
                         "is_code_fidelite": False,
@@ -5563,7 +5642,10 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                 pourcentage_avant_dyn = float(percentage or 0)
                 montant_avant_dyn = float(montant_promotion or 0)
                 is_promo_dynamique = False
-                promo_name_vehicule = promotion_name
+                if promo_code_fidelite:
+                    promo_name_vehicule = "Code fidélité"
+                else:
+                    promo_name_vehicule = promotion_name
                 # PERF : même règle que promo_dynamique_pourcentage, via vehicules_trou (calculé une fois)
                 pourcentage_dyn = float(tarif_dyn.pourcentage) if vehicle.id in vehicules_trou else 0
                 nouveau_pourcentage = appliquer_promo_dynamique(percentage, pourcentage_dyn, tarif_dyn.limit_pourcentage if tarif_dyn else None)
