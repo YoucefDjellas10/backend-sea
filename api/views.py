@@ -8618,6 +8618,27 @@ def cancel_receipt_download(request):
 
     return response
 
+def _classer_erreur_mail(e, etape):
+    """Retourne (type_erreur, message) pour une exception levee pendant l'envoi d'un mail."""
+    import smtplib, socket
+    from django.template import TemplateDoesNotExist, TemplateSyntaxError
+    if isinstance(e, (TemplateDoesNotExist, TemplateSyntaxError)) or etape == "template":
+        return "template_error", "Erreur lors de la generation du contenu de l'email (template)."
+    if isinstance(e, smtplib.SMTPAuthenticationError):
+        return "smtp_auth_error", "Erreur serveur mail : authentification SMTP refusee."
+    if isinstance(e, smtplib.SMTPRecipientsRefused):
+        return "smtp_recipient_refused", "Erreur serveur mail : adresse destinataire refusee."
+    if isinstance(e, smtplib.SMTPSenderRefused):
+        return "smtp_sender_refused", "Erreur serveur mail : adresse expediteur refusee."
+    if isinstance(e, (smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError, socket.timeout, TimeoutError, ConnectionError, socket.gaierror)):
+        return "smtp_connection_error", "Erreur serveur mail : connexion impossible ou delai depasse."
+    if isinstance(e, smtplib.SMTPException):
+        return "smtp_error", "Erreur serveur mail (SMTP)."
+    if isinstance(e, ValueError):
+        return "invalid_email", "Adresse email invalide."
+    return "other_error", "Erreur inconnue lors de l'envoi de l'email."
+
+
 @csrf_exempt
 def create_complement_payment_reservation(request):
     try:
@@ -8674,6 +8695,8 @@ def create_complement_payment_reservation(request):
         )
 
         mail_envoye = False
+        mail_erreur = None
+        etape = "template"
         try:
             sujet = f"Safar El Amir – Réservation n° {reservation.name} – Complément de paiement"
             expediteur = settings.DEFAULT_FROM_EMAIL
@@ -8703,6 +8726,16 @@ def create_complement_payment_reservation(request):
                 "lieu_retour_id": f"{settings.API_BASE_URL}/location-description/?lieu_id={reservation.lieu_retour.id}",
             })
 
+            etape = "envoi"
+            from django.core.validators import validate_email
+            from django.core.exceptions import ValidationError
+            if not customer_email or not str(customer_email).strip():
+                raise ValueError("Email vide")
+            try:
+                validate_email(str(customer_email).strip())
+            except ValidationError:
+                raise ValueError(f"Email invalide : {customer_email}")
+
             send_mail(
                 sujet,
                 strip_tags(html_message),
@@ -8713,12 +8746,20 @@ def create_complement_payment_reservation(request):
             )
             mail_envoye = True
         except Exception as e:
+            type_erreur, message_erreur = _classer_erreur_mail(e, etape)
+            mail_erreur = {
+                "type": type_erreur,
+                "message": message_erreur,
+                "detail": f"{type(e).__name__}: {e}",
+            }
+            print(f"[MAIL ECHEC] reservation={reservation_id} email={customer_email} type={type_erreur} exception={type(e).__name__}: {e}")
             logger.error("Envoi mail complément de paiement impossible (réservation %s) : %s", reservation_id, e)
 
         return JsonResponse({
             "session_id": checkout_session.id,
             "url": checkout_session.url,
             "mail_envoye": mail_envoye,
+            "mail_erreur": mail_erreur,
         }, status=200)
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=400)
