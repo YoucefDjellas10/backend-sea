@@ -1261,7 +1261,7 @@ def combined_document_download(request):
     import io
 
     merger = PdfMerger()
-    merger.append(io.BytesIO(confirmation_pdf))
+    merger.append(io.BytesIO(confirmation_pdf), pages=(0, 1))  # seulement la 1ere page de la confirmation
     merger.append(io.BytesIO(contract_pdf))
     merger.append(io.BytesIO(poncarte_pdf))
 
