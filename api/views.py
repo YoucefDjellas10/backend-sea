@@ -3121,6 +3121,24 @@ def create_contact_message(request):
                 create_date=create_date,
             )
 
+            # Envoi du message de contact par mail (non bloquant)
+            try:
+                corps_contact = (
+                    f"Nouveau message de contact ({name})\n\n"
+                    f"Nom et prénom : {nom_complet}\n"
+                    f"E-mail : {email}\n\n"
+                    f"Message :\n{message_text}\n"
+                )
+                send_mail(
+                    f"SAFAR EL AMIR - Message de contact : {nom_complet}",
+                    corps_contact,
+                    settings.DEFAULT_FROM_EMAIL,
+                    ["reservation@safarelamir.com"],
+                    fail_silently=False,
+                )
+            except Exception as e_mail:
+                print(f"[CONTACT MAIL ECHEC] {type(e_mail).__name__}: {e_mail}")
+
             return JsonResponse({'message': "Opération réussie"}, status=status.HTTP_201_CREATED)
 
         except Exception as e:
