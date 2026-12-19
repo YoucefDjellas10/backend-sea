@@ -3123,17 +3123,77 @@ def create_contact_message(request):
 
             # Envoi du message de contact par mail (non bloquant)
             try:
+                from django.utils.html import escape as html_escape
+
                 corps_contact = (
                     f"Nouveau message de contact ({name})\n\n"
                     f"Nom et prénom : {nom_complet}\n"
                     f"E-mail : {email}\n\n"
                     f"Message :\n{message_text}\n"
                 )
+
+                nom_html = html_escape(nom_complet)
+                email_html = html_escape(email)
+                message_html = html_escape(message_text).replace("\n", "<br>")
+                date_html = create_date.strftime("%d/%m/%Y à %H:%M")
+
+                html_contact = f"""
+<div style="background-color:#f4f5f7;padding:30px 10px;font-family:Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background-color:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
+    <tr>
+      <td style="background-color:#1f2a44;padding:22px 30px;">
+        <div style="color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:1px;">SAFAR EL AMIR</div>
+        <div style="color:#f39c12;font-size:14px;margin-top:4px;">Nouveau message de contact</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:25px 30px 10px 30px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;color:#333333;">
+          <tr>
+            <td style="padding:8px 0;color:#888888;width:130px;">Référence</td>
+            <td style="padding:8px 0;font-weight:bold;">#{name}</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 0;color:#888888;">Date</td>
+            <td style="padding:8px 0;">{date_html}</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 0;color:#888888;">Nom et prénom</td>
+            <td style="padding:8px 0;font-weight:bold;">{nom_html}</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 0;color:#888888;">E-mail</td>
+            <td style="padding:8px 0;"><a href="mailto:{email_html}" style="color:#2d6cdf;text-decoration:none;">{email_html}</a></td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:10px 30px 25px 30px;">
+        <div style="font-size:13px;color:#888888;margin-bottom:8px;">Message</div>
+        <div style="background-color:#f8f9fb;border-left:4px solid #f39c12;border-radius:6px;padding:15px 18px;font-size:14px;line-height:1.6;color:#333333;word-break:break-word;">{message_html}</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:0 30px 25px 30px;">
+        <a href="mailto:{email_html}" style="display:inline-block;background-color:#f39c12;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:10px 22px;border-radius:6px;">Répondre au client</a>
+      </td>
+    </tr>
+    <tr>
+      <td style="background-color:#f4f5f7;padding:12px 30px;font-size:11px;color:#999999;text-align:center;">
+        Message envoyé depuis le formulaire de contact du site safarelamir.com
+      </td>
+    </tr>
+  </table>
+</div>
+"""
+
                 send_mail(
                     f"SAFAR EL AMIR - Message de contact : {nom_complet}",
                     corps_contact,
                     settings.DEFAULT_FROM_EMAIL,
                     ["reservation@safarelamir.com"],
+                    html_message=html_contact,
                     fail_silently=False,
                 )
             except Exception as e_mail:
