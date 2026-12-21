@@ -1201,7 +1201,7 @@ def combined_document_download(request):
         "DATE_PERMIS": permit_date_contract,
         "NOM_2EME_CONDUCTEUR": reservation.nom_nd_condicteur if reservation.nom_nd_condicteur else None,
         "Prenom_2EME_CONDUCTEUR":reservation.prenom_nd_condicteur if reservation.prenom_nd_condicteur else None,
-        "DATE_PERMIS_2EME": f" - Permis de conduire délivré le : {permit_date_nd}",
+        "DATE_PERMIS_2EME": f" - Permis de conduire délivré le : {permit_date_nd}" if permit_date_nd else "",
         "DATE_DEPART": reservation.date_depart_char,
         "HEURE_DEPART": reservation.heure_depart_char,
         "DATE_RETOUR": reservation.date_retour_char,
@@ -1979,7 +1979,7 @@ def contract_download_(request):
     nd_client_name = " "
     permi_desc = " "
     nd_client_name_ = nd_clinet.name if nd_clinet else " "
-    permis_nd = reservation.date_de_permis if reservation.date_de_permis else " "
+    permis_nd = reservation.date_de_permis
     permit_date_nd = permis_nd.strftime("%B/%Y") if permis_nd else None
     if permit_date_nd :
         nd_client_name = f"✔ 2ème conducteur : {nd_client_name_} -"
@@ -2000,7 +2000,7 @@ def contract_download_(request):
         "DATE_PERMIS":permit_date,
         "NOM_2EME_CONDUCTEUR":livraison.reservation.nom_nd_condicteur if livraison.reservation.nom_nd_condicteur else None,
         "Prenom_2EME_CONDUCTEUR":livraison.reservation.prenom_nd_condicteur if livraison.reservation.prenom_nd_condicteur else None,
-        "DATE_PERMIS_2EME":f" - Permis de conduire délivré le : {permit_date_nd}",
+        "DATE_PERMIS_2EME":f" - Permis de conduire délivré le : {permit_date_nd}" if permit_date_nd else "",
         "DATE_DEPART": date_debut,
         "HEURE_DEPART": livraison.reservation.heure_depart_char,
         "DATE_RETOUR": date_fin,
