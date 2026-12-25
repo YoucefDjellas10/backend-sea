@@ -4272,7 +4272,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                     }
 
                 solde_anterieur = 0
-                if int(client_sold) > 0 : 
+                if float(client_sold) > 0 : 
                     promotion = "yes"
                     is_solde = True
                     solde_anterieur = client_sold
@@ -5556,7 +5556,8 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                     percentage = client_pr
                     montant_code_prime = prix_jour * client_pr / 100 * total_days
                     montant_promotion = montant_code_prime
-                    total_red =  (100 - percentage) * total_brut / 100
+                    # Remise uniquement sur la location (prix_jour x jours) ; frais / suppléments à plein tarif
+                    total_red = total_primary + (((100 - percentage) * prix_jour / 100) * total_days)
                     prix_unitaire_red = total_red / total_days
                 elif promo_applicable:
                     promotion = "yes"
@@ -5658,10 +5659,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                     montant_promotion = prix_jour * percentage / 100 * total_days
                     if is_prime:
                         montant_code_prime = montant_promotion
-                    if is_prime:
-                        total_red = (100 - percentage) * total_brut / 100
-                    else:
-                        total_red = total_primary + (((100 - percentage) * prix_jour / 100) * total_days)
+                    total_red = total_primary + (((100 - percentage) * prix_jour / 100) * total_days)
                     prix_unitaire_red = total_red / total_days
 
                 # Offre dynamique : uniquement la part ajoutée par la promotion dynamique
@@ -5691,7 +5689,7 @@ def search_result_vehicule(lieu_depart_id, lieu_retour_id, date_depart, heure_de
                     }
 
                 solde_anterieur = 0
-                if int(client_sold) > 0 : 
+                if float(client_sold) > 0 : 
                     promotion = "yes"
                     is_solde = True
                     solde_anterieur = client_sold
