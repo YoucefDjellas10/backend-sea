@@ -286,7 +286,7 @@ def checklist_mail_view(request):
             'url': url,
             'base_url': settings.API_BASE_URL
         })
-        send_mail(
+        send_mail_historique(reservation.id, "checklist_finale", 
             sujet,
             strip_tags(html_message),  
             expediteur,
@@ -1072,7 +1072,7 @@ def confirme_reservation_view(request):
             'base_url': settings.API_BASE_URL
         })
 
-        send_mail(
+        send_mail_historique(reservation.id, "confirmation", 
             sujet,
             strip_tags(html_message),  
             expediteur,
@@ -1862,7 +1862,7 @@ def restitution_email_view(request):
                     
                 })
                 
-                send_mail(
+                send_mail_historique(livraison.reservation_id, "restitution_reussie", 
                     sujet,
                     strip_tags(html_message),
                     expediteur,
@@ -1910,7 +1910,7 @@ def pick_up_mail_view(request):
                     "contract_link": f"{settings.API_BASE_URL}/contract-download/?livraison_id={livraison_id}"
                 })
                 
-                send_mail(
+                send_mail_historique(livraison.reservation_id, "livraison_reussie", 
                     sujet,
                     strip_tags(html_message),
                     expediteur,
@@ -3535,7 +3535,7 @@ def verify_and_do(ref, lieu_depart, lieu_retour, date_depart, heure_depart, date
 
                             })
 
-                            send_mail(
+                            send_mail_historique(reservation_obj.id, "prolongation_accordee", 
                                 sujet_prologation_after,
                                 strip_tags(html_message_prologation_after),  
                                 expediteur_prologation_after,
@@ -4116,7 +4116,7 @@ def payment_request_ma_reservation_view(request):
             "address_retour": lieu_retour_obj.address,
             "lieu_retour_id": f"{settings.API_BASE_URL}/location-description/?lieu_id={lieu_retour_obj.id}",
         })
-        send_mail(
+        send_mail_historique(reservation_obj.id, "paiement_prolongation", 
             f"Safar El Amir – Réservation n° {reservation_obj.name} – Paiement de la modification de votre réservation",
             strip_tags(html_message),
             settings.DEFAULT_FROM_EMAIL,
@@ -5517,7 +5517,7 @@ def stripe_webhook_reservation_(request):
                     print("[DEBUG] ✅ template rendu")
 
                     print(f"[DEBUG] --- envoi email à {reservation.email} via {expediteur} ---")
-                    send_mail(
+                    send_mail_historique(reservation.id, "confirmation", 
                         sujet, strip_tags(html_message), expediteur,
                         [reservation.email], html_message=html_message, fail_silently=False,
                     )
@@ -6532,7 +6532,7 @@ def refund_caution(request):
                 'url' : f"{settings.API_BASE_URL}/caution-receipt-download/?livraison_id={restitution_id}"
             })
 
-            send_mail(
+            send_mail_historique(gestion_caution.reservation_id, "remboursement_caution", 
                 sujet,
                 strip_tags(html_message),
                 expediteur,
@@ -7486,7 +7486,7 @@ def cancel_do_view(request):
         })
         
         
-        send_mail(
+        send_mail_historique(reservation.id, "annulation", 
             sujet,
             strip_tags(html_message),  
             expediteur,
@@ -7494,7 +7494,7 @@ def cancel_do_view(request):
             html_message=html_message,
             fail_silently=False,
         )
-        send_mail(
+        send_mail_historique(reservation.id, "annulation", 
             sujet,
             strip_tags(html_message),  
             expediteur,
@@ -8818,7 +8818,7 @@ def create_complement_payment_reservation(request):
             except ValidationError:
                 raise ValueError(f"Email invalide : {customer_email}")
 
-            send_mail(
+            send_mail_historique(reservation.id, "paiement", 
                 sujet,
                 strip_tags(html_message),
                 expediteur,

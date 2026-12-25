@@ -7077,3 +7077,111 @@ def enregistrer_historique_statut(reservation, action, statut_avant, statut_apre
         print(f"[HISTORIQUE] ERREUR statut reservation {getattr(reservation, 'id', None)} : {e}")
         import traceback
         traceback.print_exc()
+
+
+# ---------------------------------------------------------------------------
+# Historique des emails (type de mail + date/heure + destinataire + statut)
+# statut : "envoyé" / "échec" / "renvoyé" (renvoyé = même type de mail déjà
+# envoyé avec succès au même destinataire pour cette réservation)
+# Ne bloque jamais l'envoi ni la requête.
+# ---------------------------------------------------------------------------
+def enregistrer_historique_email(reservation_id, type_mail, destinataire, succes, erreur=None):
+    try:
+        if not reservation_id:
+            print(f"[HISTORIQUE EMAIL] pas de reservation_id, rien écrit ({type_mail})")
+            return
+
+        if succes:
+            deja_envoye = False
+            historiques_ids = ReservationHistoriqueLigne.objects.filter(
+                reservation_id=reservation_id,
+                rubrique="email",
+                champ="type_mail",
+                valeur_apres=type_mail,
+            ).values_list("historique_id", flat=True)
+            if historiques_ids:
+                deja_envoye = ReservationHistoriqueLigne.objects.filter(
+                    historique_id__in=list(historiques_ids),
+                    champ="destinataire",
+                    valeur_apres=(destinataire or "")[:255],
+                ).filter(
+                    historique_id__in=ReservationHistoriqueLigne.objects.filter(
+                        historique_id__in=list(historiques_ids),
+                        champ="statut",
+                        valeur_apres__in=["envoyé", "renvoyé"],
+                    ).values_list("historique_id", flat=True)
+                ).exists()
+            if deja_envoye:
+                statut_mail = "renvoyé"
+            else:
+                statut_mail = "envoyé"
+        else:
+            statut_mail = "échec"
+
+        # savepoint : si l'écriture échoue, la transaction en cours n'est pas cassée
+        with transaction.atomic():
+            date_action = timezone.now()
+            historique = ReservationHistorique.objects.create(
+                reservation_id=reservation_id,
+                date_action=date_action,
+                auteur_type="systeme",
+                user_id=None,
+                client_id=None,
+                auteur_nom="Système",
+                auteur_role="Envoi email",
+                action="envoi_email",
+                rubrique="email",
+                create_uid=None,
+                create_date=date_action,
+                write_uid=None,
+                write_date=date_action,
+            )
+            lignes = [
+                ("type_mail", "Type de mail", type_mail),
+                ("destinataire", "Destinataire", (destinataire or "")[:255]),
+                ("statut", "Statut", statut_mail),
+            ]
+            if erreur is not None:
+                lignes.append(("erreur", "Erreur", f"{type(erreur).__name__}: {erreur}"[:255]))
+            for champ, champ_libelle, valeur in lignes:
+                ReservationHistoriqueLigne.objects.create(
+                    historique=historique,
+                    champ=champ,
+                    champ_libelle=champ_libelle,
+                    valeur_avant=None,
+                    valeur_apres=valeur,
+                    reservation_id=reservation_id,
+                    date_action=date_action,
+                    rubrique="email",
+                    auteur_type="systeme",
+                    create_uid=None,
+                    create_date=date_action,
+                    write_uid=None,
+                    write_date=date_action,
+                )
+        print(f"[HISTORIQUE EMAIL] reservation {reservation_id} : {type_mail} -> {destinataire} : {statut_mail}")
+    except Exception as e:
+        print(f"[HISTORIQUE EMAIL] ERREUR écriture reservation {reservation_id} ({type_mail}) : {e}")
+        import traceback
+        traceback.print_exc()
+
+
+def send_mail_historique(reservation_id, type_mail, sujet, message, expediteur, destinataires, **kwargs):
+    """
+    Même chose que send_mail, + une ligne d'historique par destinataire.
+    Garde le comportement de fail_silently : True -> retourne 0 en cas d'échec,
+    False -> relève l'erreur comme avant.
+    """
+    fail_silently = kwargs.pop("fail_silently", False)
+    try:
+        resultat = send_mail(sujet, message, expediteur, destinataires, fail_silently=False, **kwargs)
+    except Exception as e:
+        print(f"[MAIL ECHEC] {type_mail} reservation {reservation_id} : {e}")
+        for destinataire in destinataires:
+            enregistrer_historique_email(reservation_id, type_mail, destinataire, False, erreur=e)
+        if fail_silently:
+            return 0
+        raise
+    for destinataire in destinataires:
+        enregistrer_historique_email(reservation_id, type_mail, destinataire, bool(resultat))
+    return resultat
