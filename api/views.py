@@ -3508,7 +3508,9 @@ def verify_and_do(ref, lieu_depart, lieu_retour, date_depart, heure_depart, date
                         prolongation_id = prolongation_obj.id
                         reservation_obj.total_prolone = diff_prix if not reservation_obj.total_prolone else float(reservation_obj.total_prolone) + float(diff_prix)
                         reservation_obj.total_reduit_euro = new_total
-                        reservation_obj.total_afficher += diff_prix if diff_prix > 0 else 0
+                        # total_afficher (bail initial) n'est plus modifié : la prolongation va dans total_prolongations
+                        if diff_prix > 0:
+                            reservation_obj.total_prolongations = Decimal(str(diff_prix)) if not reservation_obj.total_prolongations else reservation_obj.total_prolongations + Decimal(str(diff_prix))
                         reservation_obj.reste_payer = diff_prix if not reservation_obj.reste_payer else float(reservation_obj.reste_payer) + float(diff_prix)
                         if date_depart_obj < datetime.now().date():
                             sujet_prologation_after = "SAFAR EL AMIR - Prolongation confirmé"
@@ -3604,6 +3606,9 @@ def verify_and_do(ref, lieu_depart, lieu_retour, date_depart, heure_depart, date
 
                         retour_avance_id = retour_avance_obj.id
                         reservation_obj.total_reduit_euro = new_total
+                        # Retour anticipé : la différence (suppléments / frais de livraison) va dans total_retours_avance (total_afficher inchangé)
+                        if diff_prix > 0:
+                            reservation_obj.total_retours_avance = Decimal(str(diff_prix)) if not reservation_obj.total_retours_avance else reservation_obj.total_retours_avance + Decimal(str(diff_prix))
                         reservation_obj.reste_payer = diff_prix if not reservation_obj.reste_payer else float(reservation_obj.reste_payer) + float(diff_prix)
 
                         if date_depart_obj < datetime.now().date() and credit != "yes":
