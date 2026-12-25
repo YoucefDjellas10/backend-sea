@@ -8696,6 +8696,9 @@ def cancel_receipt_download(request):
 
     return response
 
+from django.core.mail import get_connection
+
+
 def _classer_erreur_mail(e, etape):
     """Retourne (type_erreur, message) pour une exception levee pendant l'envoi d'un mail."""
     import smtplib, socket
@@ -8733,9 +8736,10 @@ def create_complement_payment_reservation(request):
         description = f"Réservation du {reservation.model_name} du {reservation.date_depart_char} à {reservation.heure_depart_char} au {reservation.date_retour_char} à {reservation.heure_retour_char}" if reservation else None
         quantity = 1 
         if reservation.status != "confirmee" and reservation.opt_payment_name:
-            unit_amount = float(reservation.prix_jour) * 100
+            unit_amount = float(reservation.prix_jour or 0) * 100
         else:
-            unit_amount = float(reservation.reste_payer) * 100
+            unit_amount = float(reservation.reste_payer or 0) * 100
+        montant_a_payer = round(unit_amount / 100, 2)
         images = [reservation.modele.photo_link_pay]
         customer_email = reservation.email
 
@@ -8783,8 +8787,8 @@ def create_complement_payment_reservation(request):
                 "reference": reservation.name,
                 "client_name": reservation.client.name,
                 "payment_method": "En ligne",
-                "payment_amount": round(float(reservation.reste_payer), 2),
-                "reste": round(float(reservation.total_reduit_euro) - float(reservation.montant_paye) - float(reservation.reste_payer), 2),
+                "payment_amount": montant_a_payer,
+                "reste": max(0, round(float(reservation.total_reduit_euro or 0) - float(reservation.montant_paye or 0) - montant_a_payer, 2)),
                 "reste_amouont": 0,
                 "url": checkout_session.url,
                 "model_name": reservation.model_name,
@@ -8821,6 +8825,7 @@ def create_complement_payment_reservation(request):
                 [customer_email],
                 html_message=html_message,
                 fail_silently=False,
+                connection=get_connection(timeout=10),
             )
             mail_envoye = True
         except Exception as e:
@@ -8831,7 +8836,7 @@ def create_complement_payment_reservation(request):
                 "detail": f"{type(e).__name__}: {e}",
             }
             print(f"[MAIL ECHEC] reservation={reservation_id} email={customer_email} type={type_erreur} exception={type(e).__name__}: {e}")
-            logger.error("Envoi mail complément de paiement impossible (réservation %s) : %s", reservation_id, e)
+            logger.exception("Envoi mail complément de paiement impossible (réservation %s) : %s", reservation_id, e)
 
         return JsonResponse({
             "session_id": checkout_session.id,
