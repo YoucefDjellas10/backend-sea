@@ -1907,7 +1907,7 @@ def ma_reservation_detail(ref, email, country_code):
 
         # Réductions : le type vient de "type_reduction" et le pourcentage de "valeur_reduction"
         pourcentage_reduction = float(ma_reservation.valeur_reduction or 0)
-        tarif_location = float(ma_reservation.prix_jour or 0) * float(ma_reservation.nbr_jour_reservation or 0) * taux_recap
+        tarif_location = float(ma_reservation.prix_jour or 0) * float(ma_reservation.nbr_jour_one or ma_reservation.nbr_jour_reservation or 0) * taux_recap
 
         # Répartition du pourcentage entre les lignes du recap
         # Offre dynamique : "valeur_reduction" = % total, "reduction" = % de base (fidélité, ou promo si la FK promotion est remplie)
