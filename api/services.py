@@ -2114,7 +2114,14 @@ def ma_reservation_detail(ref, email, country_code):
             recap_solde_crediteur_restant = False
 
         # Prix total : total_reduit_euro
-        recap_prix_total = round(float(ma_reservation.total_reduit_euro or 0) * taux_recap, 2)
+        # Prix total = total réduit + Non-conformité contractuelle + Franchise dommage (si > 0)
+        # (Odoo ne les ajoute pas à total_reduit_euro, seulement au reste à payer)
+        prix_total_base = float(ma_reservation.total_reduit_euro or 0)
+        if ma_reservation.total_penalites_livraison and float(ma_reservation.total_penalites_livraison) > 0:
+            prix_total_base += float(ma_reservation.total_penalites_livraison)
+        if ma_reservation.total_degradation_limit and float(ma_reservation.total_degradation_limit) > 0:
+            prix_total_base += float(ma_reservation.total_degradation_limit)
+        recap_prix_total = round(prix_total_base * taux_recap, 2)
 
         # Caution : opt_protection_caution
         recap_caution = round(float(ma_reservation.opt_protection_caution or 0) * taux_recap, 2)
