@@ -9373,7 +9373,7 @@ def avec_chauffeur_post(request):
                 f"SAFAR EL AMIR - Nouvelle demande avec chauffeur : {reference}",
                 corps_texte,
                 settings.DEFAULT_FROM_EMAIL,
-                ["youcef@safarelamir.com"],
+                ["contact@safarelamir.com"],
                 html_message=html_admin,
                 fail_silently=False,
             )
