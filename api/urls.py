@@ -107,5 +107,6 @@ urlpatterns += [
     path("reservation/otp-send/", reservation_otp_send_view, name="reservation_otp_send"),
     path("reservation/otp-verify/", reservation_otp_verify_view, name="reservation_otp_verify"),
     path("reservation/", reservation_detail_view, name="reservation_detail"),
+    path("avec-chauffeur-post/", avec_chauffeur_post, name="avec_chauffeur_post"),
 
 ]

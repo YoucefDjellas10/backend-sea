@@ -2256,3 +2256,92 @@ class ReservationHistoriqueLigne(models.Model):
     class Meta:
         db_table = 'reservation_historique_ligne'
         managed = False
+
+
+# ============================================================
+# Demandes « Avec chauffeur » (tables gérées par Odoo)
+# ============================================================
+
+class AvecChauffeurRaison(models.Model):
+    TYPE_RAISON_CHOICES = [
+        ('rejet', 'Rejet'),
+        ('refus_client', 'Refus client'),
+    ]
+    id = models.AutoField(primary_key=True)
+    name = models.CharField(max_length=255)
+    type_raison = models.CharField(max_length=50, choices=TYPE_RAISON_CHOICES)
+    active = models.BooleanField(null=True, blank=True, default=True)
+    create_uid = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='create_uid', null=True, blank=True, related_name='ac_raison_create')
+    create_date = models.DateTimeField(null=True, blank=True)
+    write_uid = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='write_uid', null=True, blank=True, related_name='ac_raison_write')
+    write_date = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'avec_chauffeur_raison'
+        managed = False
+
+    def __str__(self):
+        return self.name
+
+
+class AvecChauffeur(models.Model):
+    TYPE_VEHICULE_CHOICES = [
+        ('berline', 'Berline'),
+        ('suv', 'SUV'),
+        ('van_7', 'Van 7 places'),
+        ('minibus_16', 'Minibus 16 places'),
+    ]
+    TYPE_PRESTATION_CHOICES = [
+        ('transfert', 'Transfert'),
+        ('navette', 'Navette'),
+        ('convoi_diplomatique', 'Convoi diplomatique'),
+        ('mise_disposition', 'Mise à disposition'),
+        ('autre', 'Autre'),
+    ]
+    STATUT_CHOICES = [
+        ('demande', 'Demande'),
+        ('devis_envoye', 'Devis envoyé'),
+        ('accepte', 'Accepté'),
+        ('consomme', 'Consommé'),
+        ('rejete', 'Rejeté'),
+        ('annule_client', 'Annulé par le client'),
+    ]
+    id = models.AutoField(primary_key=True)
+    name = models.CharField(max_length=255, unique=True)
+    nom = models.CharField(max_length=255, null=True, blank=True)
+    prenom = models.CharField(max_length=255, null=True, blank=True)
+    telephone = models.CharField(max_length=255, null=True, blank=True)
+    email = models.CharField(max_length=255, null=True, blank=True)
+    message = models.TextField(null=True, blank=True)
+    numero_vol = models.CharField(max_length=255, null=True, blank=True)
+    type_vehicule = models.CharField(max_length=50, choices=TYPE_VEHICULE_CHOICES, null=True, blank=True)
+    nombre_passagers = models.IntegerField(null=True, blank=True)
+    nombre_bagages = models.IntegerField(null=True, blank=True)
+    aeroport = models.ForeignKey(Lieux, on_delete=models.DO_NOTHING, db_column='aeroport_id', null=True, blank=True, related_name='avec_chauffeur_aeroport')
+    trajet = models.TextField(null=True, blank=True)
+    date_depart = models.DateField(null=True, blank=True)
+    heure_depart = models.FloatField(null=True, blank=True)
+    date_retour = models.DateField(null=True, blank=True)
+    heure_retour = models.FloatField(null=True, blank=True)
+    type_prestation = models.CharField(max_length=50, choices=TYPE_PRESTATION_CHOICES, null=True, blank=True)
+    statut = models.CharField(max_length=50, choices=STATUT_CHOICES, default='demande')
+    prix_propose = models.FloatField(null=True, blank=True)
+    date_devis = models.DateTimeField(null=True, blank=True)
+    devis_par = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='devis_par', null=True, blank=True, related_name='ac_devis_par')
+    raison_rejet = models.ForeignKey(AvecChauffeurRaison, on_delete=models.DO_NOTHING, db_column='raison_rejet_id', null=True, blank=True, related_name='ac_rejets')
+    raison_refus = models.ForeignKey(AvecChauffeurRaison, on_delete=models.DO_NOTHING, db_column='raison_refus_id', null=True, blank=True, related_name='ac_refus')
+    date_traitement = models.DateTimeField(null=True, blank=True)
+    traite_par = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='traite_par', null=True, blank=True, related_name='ac_traite_par')
+    note_interne = models.TextField(null=True, blank=True)
+    create_uid = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='create_uid', null=True, blank=True, related_name='ac_create')
+    create_date = models.DateTimeField(null=True, blank=True)
+    write_uid = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='write_uid', null=True, blank=True, related_name='ac_write')
+    write_date = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'avec_chauffeur'
+        managed = False
+        ordering = ['-create_date']
+
+    def __str__(self):
+        return self.name

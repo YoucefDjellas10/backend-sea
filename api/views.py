@@ -9173,3 +9173,215 @@ def change_vehicule_view(request):
     except Exception as e:
         traceback.print_exc()
         return JsonResponse({"error": str(e)}, status=500, json_dumps_params={"ensure_ascii": False})
+
+
+@csrf_exempt
+def avec_chauffeur_post(request):
+    # POST avec-chauffeur-post/ : nouvelle demande « Avec chauffeur » depuis le site
+    if request.method != 'POST':
+        return JsonResponse({"created": False, "message": "Seules les requêtes POST sont autorisées."}, status=405)
+    try:
+        from django.db import IntegrityError, transaction as db_transaction
+        from django.utils.html import escape as html_escape
+
+        data = json.loads(request.body.decode('utf-8'))
+
+        def texte(cle):
+            valeur = data.get(cle)
+            if valeur is None:
+                return None
+            valeur = str(valeur).strip()
+            return valeur if valeur else None
+
+        type_prestation = texte('type_prestation')
+        aeroport_id = texte('aeroport_id')
+        trajet = texte('trajet')
+        date_depart = texte('date_depart')
+        heure_depart = texte('heure_depart')
+        date_retour = texte('date_retour')
+        heure_retour = texte('heure_retour')
+        nombre_passagers = texte('nombre_passagers')
+        nombre_bagages = texte('nombre_bagages')
+        type_vehicule = texte('type_vehicule')
+        numero_vol = texte('numero_vol')
+        message_client = texte('message')
+        nom = texte('nom')
+        prenom = texte('prenom')
+        telephone = texte('telephone')
+        email = texte('email')
+
+        # Champs obligatoires
+        obligatoires = {
+            'type_prestation': type_prestation,
+            'aeroport_id': aeroport_id,
+            'date_depart': date_depart,
+            'heure_depart': heure_depart,
+            'date_retour': date_retour,
+            'heure_retour': heure_retour,
+            'nom': nom,
+            'prenom': prenom,
+            'telephone': telephone,
+            'email': email,
+        }
+        manquants = [cle for cle, valeur in obligatoires.items() if valeur is None]
+        if manquants:
+            return JsonResponse({"created": False, "message": f"Champs obligatoires manquants : {', '.join(manquants)}"}, status=400)
+
+        # Valeurs autorisées (identiques à Odoo)
+        if type_prestation not in dict(AvecChauffeur.TYPE_PRESTATION_CHOICES):
+            return JsonResponse({"created": False, "message": f"type_prestation invalide : {type_prestation}"}, status=400)
+        if type_vehicule is not None and type_vehicule not in dict(AvecChauffeur.TYPE_VEHICULE_CHOICES):
+            return JsonResponse({"created": False, "message": f"type_vehicule invalide : {type_vehicule}"}, status=400)
+
+        # Aéroport : uniquement un lieu de type 'airport'
+        aeroport = Lieux.objects.filter(id=aeroport_id, lieu_type='airport').first() if aeroport_id.isdigit() else None
+        if aeroport is None:
+            return JsonResponse({"created": False, "message": "aeroport_id invalide : le lieu doit être un aéroport."}, status=400)
+
+        # Dates AAAA-MM-JJ
+        try:
+            date_depart_obj = datetime.strptime(date_depart[:10], "%Y-%m-%d").date()
+            date_retour_obj = datetime.strptime(date_retour[:10], "%Y-%m-%d").date()
+        except ValueError:
+            return JsonResponse({"created": False, "message": "Dates invalides (format AAAA-MM-JJ)."}, status=400)
+
+        # Heures HH:MM -> heures décimales (14:30 -> 14.5)
+        try:
+            hd_h, hd_m = heure_depart.split(":")[:2]
+            hr_h, hr_m = heure_retour.split(":")[:2]
+            hd_h, hd_m, hr_h, hr_m = int(hd_h), int(hd_m), int(hr_h), int(hr_m)
+        except ValueError:
+            return JsonResponse({"created": False, "message": "Heures invalides (format HH:MM)."}, status=400)
+        if not (0 <= hd_h <= 23 and 0 <= hd_m <= 59 and 0 <= hr_h <= 23 and 0 <= hr_m <= 59):
+            return JsonResponse({"created": False, "message": "Heures invalides (entre 00:00 et 23:59)."}, status=400)
+        heure_depart_dec = hd_h + hd_m / 60
+        heure_retour_dec = hr_h + hr_m / 60
+
+        if (date_retour_obj, heure_retour_dec) < (date_depart_obj, heure_depart_dec):
+            return JsonResponse({"created": False, "message": "La date de retour doit être après la date de départ."}, status=400)
+
+        # Nombres (optionnels)
+        try:
+            nombre_passagers = int(nombre_passagers) if nombre_passagers is not None else None
+            nombre_bagages = int(nombre_bagages) if nombre_bagages is not None else None
+        except ValueError:
+            return JsonResponse({"created": False, "message": "nombre_passagers et nombre_bagages doivent être des nombres entiers."}, status=400)
+
+        # Création : référence AC-AANNNN unique, statut 'demande', dates en UTC
+        maintenant = timezone.now()
+        annee = maintenant.strftime("%y")
+        demande = None
+        for essai in range(200):
+            reference = f"AC-{annee}{random.randint(1000, 9999)}"
+            if AvecChauffeur.objects.filter(name=reference).exists():
+                continue
+            try:
+                with db_transaction.atomic():
+                    demande = AvecChauffeur.objects.create(
+                        name=reference,
+                        statut='demande',
+                        type_prestation=type_prestation,
+                        aeroport=aeroport,
+                        trajet=trajet,
+                        date_depart=date_depart_obj,
+                        heure_depart=heure_depart_dec,
+                        date_retour=date_retour_obj,
+                        heure_retour=heure_retour_dec,
+                        nombre_passagers=nombre_passagers,
+                        nombre_bagages=nombre_bagages,
+                        type_vehicule=type_vehicule,
+                        numero_vol=numero_vol,
+                        message=message_client,
+                        nom=nom,
+                        prenom=prenom,
+                        telephone=telephone,
+                        email=email,
+                        create_date=maintenant,
+                        write_date=maintenant,
+                    )
+                break
+            except IntegrityError:
+                if AvecChauffeur.objects.filter(name=reference).exists():
+                    continue
+                raise
+        if demande is None:
+            return JsonResponse({"created": False, "message": "Impossible de générer une référence, réessayez."}, status=500)
+
+        # Mail à l'administration (non bloquant)
+        try:
+            libelle_prestation = dict(AvecChauffeur.TYPE_PRESTATION_CHOICES).get(type_prestation, type_prestation)
+            libelle_vehicule = dict(AvecChauffeur.TYPE_VEHICULE_CHOICES).get(type_vehicule, "-") if type_vehicule else "-"
+            date_reception = timezone.localtime(maintenant).strftime("%d/%m/%Y à %H:%M")
+            depart_txt = f"{date_depart_obj.strftime('%d/%m/%Y')} à {hd_h:02d}:{hd_m:02d}"
+            retour_txt = f"{date_retour_obj.strftime('%d/%m/%Y')} à {hr_h:02d}:{hr_m:02d}"
+
+            lignes = [
+                ("Référence", reference),
+                ("Reçue le", date_reception),
+                ("Nom", nom),
+                ("Prénom", prenom),
+                ("Téléphone", telephone),
+                ("E-mail", email),
+                ("Type de prestation", libelle_prestation),
+                ("Aéroport", aeroport.name),
+                ("Numéro de vol", numero_vol or "-"),
+                ("Départ", depart_txt),
+                ("Retour", retour_txt),
+                ("Type de véhicule", libelle_vehicule),
+                ("Passagers", nombre_passagers if nombre_passagers is not None else "-"),
+                ("Bagages", nombre_bagages if nombre_bagages is not None else "-"),
+                ("Trajet", trajet or "-"),
+                ("Message du client", message_client or "-"),
+            ]
+
+            corps_texte = f"Nouvelle demande avec chauffeur ({reference})\n\n" + "\n".join(
+                f"{libelle} : {valeur}" for libelle, valeur in lignes
+            )
+
+            lignes_html = "".join(
+                f'<tr><td style="padding:8px 0;color:#888888;width:160px;vertical-align:top;">{html_escape(libelle)}</td>'
+                f'<td style="padding:8px 0;font-weight:bold;word-break:break-word;">{html_escape(str(valeur)).replace(chr(10), "<br>")}</td></tr>'
+                for libelle, valeur in lignes
+            )
+
+            html_admin = f"""
+<div style="background-color:#f4f5f7;padding:30px 10px;font-family:Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background-color:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
+    <tr>
+      <td style="background-color:#1f2a44;padding:22px 30px;">
+        <div style="color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:1px;">SAFAR EL AMIR</div>
+        <div style="color:#f39c12;font-size:14px;margin-top:4px;">Nouvelle demande avec chauffeur</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:25px 30px 25px 30px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;color:#333333;">
+          {lignes_html}
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="background-color:#f4f5f7;padding:12px 30px;font-size:11px;color:#999999;text-align:center;">
+        Demande envoyée depuis le formulaire « Avec chauffeur » du site safarelamir.com
+      </td>
+    </tr>
+  </table>
+</div>
+"""
+
+            send_mail(
+                f"SAFAR EL AMIR - Nouvelle demande avec chauffeur : {reference}",
+                corps_texte,
+                settings.DEFAULT_FROM_EMAIL,
+                ["youcef@safarelamir.com"],
+                html_message=html_admin,
+                fail_silently=False,
+            )
+        except Exception as e_mail:
+            print(f"[AVEC CHAUFFEUR MAIL ECHEC] {type(e_mail).__name__}: {e_mail}")
+
+        return JsonResponse({"created": True, "message": "Demande enregistrée", "reference": reference, "id": demande.id}, status=201)
+
+    except Exception as e:
+        print(f"[AVEC CHAUFFEUR] erreur : {e}")
+        return JsonResponse({"created": False, "message": str(e)}, status=400)
