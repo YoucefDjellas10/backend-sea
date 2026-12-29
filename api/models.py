@@ -2345,3 +2345,94 @@ class AvecChauffeur(models.Model):
 
     def __str__(self):
         return self.name
+
+
+# ============================================================
+# Demandes d'assistance (tables gérées par Odoo)
+# ============================================================
+
+class AssistanceSymptome(models.Model):
+    id = models.AutoField(primary_key=True)
+    name = models.CharField(max_length=255)
+    sequence = models.IntegerField(null=True, blank=True, default=10)
+    active = models.BooleanField(null=True, blank=True, default=True)
+    create_uid = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='create_uid', null=True, blank=True, related_name='ast_symptome_create')
+    create_date = models.DateTimeField(null=True, blank=True)
+    write_uid = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='write_uid', null=True, blank=True, related_name='ast_symptome_write')
+    write_date = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'assistance_symptome'
+        managed = False
+        ordering = ['sequence', 'id']
+
+    def __str__(self):
+        return self.name
+
+
+class AssistanceSituation(models.Model):
+    id = models.AutoField(primary_key=True)
+    name = models.CharField(max_length=255)
+    sequence = models.IntegerField(null=True, blank=True, default=10)
+    active = models.BooleanField(null=True, blank=True, default=True)
+    create_uid = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='create_uid', null=True, blank=True, related_name='ast_situation_create')
+    create_date = models.DateTimeField(null=True, blank=True)
+    write_uid = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='write_uid', null=True, blank=True, related_name='ast_situation_write')
+    write_date = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'assistance_situation'
+        managed = False
+        ordering = ['sequence', 'id']
+
+    def __str__(self):
+        return self.name
+
+
+class DemandeAssistance(models.Model):
+    TYPE_ASSISTANCE_CHOICES = [
+        ('panne', 'Panne'),
+        ('accident', 'Accident'),
+        ('crevaison', 'Crevaison'),
+        ('cle_perdue', 'Clé perdue'),
+    ]
+    STATUT_CHOICES = [
+        ('recherche_agent', "Recherche d'un agent"),
+        ('agent_en_route', 'Agent en route'),
+        ('intervention', 'Intervention sur place'),
+        ('resolu', 'Résolu'),
+    ]
+    id = models.AutoField(primary_key=True)
+    name = models.CharField(max_length=255, unique=True)
+    type_assistance = models.CharField(max_length=50, choices=TYPE_ASSISTANCE_CHOICES)
+    lien_gps = models.CharField(max_length=255, null=True, blank=True)
+    symptome = models.ForeignKey(AssistanceSymptome, on_delete=models.DO_NOTHING, db_column='symptome_id', null=True, blank=True, related_name='demandes')
+    situation = models.ForeignKey(AssistanceSituation, on_delete=models.DO_NOTHING, db_column='situation_id', null=True, blank=True, related_name='demandes')
+    description = models.TextField(null=True, blank=True)
+    date_creation = models.DateTimeField(null=True, blank=True)
+    statut = models.CharField(max_length=50, choices=STATUT_CHOICES, default='recherche_agent')
+    date_resolution = models.DateTimeField(null=True, blank=True)
+    resolu_par = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='resolu_par', null=True, blank=True, related_name='ast_resolu_par')
+    create_uid = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='create_uid', null=True, blank=True, related_name='ast_create')
+    create_date = models.DateTimeField(null=True, blank=True)
+    write_uid = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='write_uid', null=True, blank=True, related_name='ast_write')
+    write_date = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'demande_assistance'
+        managed = False
+        ordering = ['-date_creation']
+
+    def __str__(self):
+        return self.name
+
+
+class DemandeAssistancePhotoRel(models.Model):
+    """Table de relation Odoo du champ demande.assistance.photo_ids (Many2many ir.attachment)."""
+    demande_id = models.IntegerField()
+    attachment_id = models.IntegerField(primary_key=True)
+
+    class Meta:
+        db_table = 'demande_assistance_photo_rel'
+        managed = False
+        unique_together = (('demande_id', 'attachment_id'),)

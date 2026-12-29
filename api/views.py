@@ -9385,3 +9385,164 @@ def avec_chauffeur_post(request):
     except Exception as e:
         print(f"[AVEC CHAUFFEUR] erreur : {e}")
         return JsonResponse({"created": False, "message": str(e)}, status=400)
+
+
+@csrf_exempt
+def demande_assistance_post(request):
+    # POST demande-assistance-post/ : nouvelle demande d'assistance depuis le site / l'application
+    # (les photos seront ajoutées plus tard via l'API Odoo)
+    if request.method != 'POST':
+        return JsonResponse({"created": False, "message": "Seules les requêtes POST sont autorisées."}, status=405)
+    try:
+        from django.db import IntegrityError, transaction as db_transaction
+        from django.utils.html import escape as html_escape
+
+        # JSON, ou multipart/form-data (prévu pour les photos)
+        if request.content_type and request.content_type.startswith('multipart/'):
+            data = request.POST
+        else:
+            data = json.loads(request.body.decode('utf-8'))
+
+        def texte(cle):
+            valeur = data.get(cle)
+            if valeur is None:
+                return None
+            valeur = str(valeur).strip()
+            return valeur if valeur else None
+
+        type_assistance = texte('type_assistance')
+        lien_gps = texte('lien_gps')
+        symptome_id = texte('symptome_id')
+        situation_id = texte('situation_id')
+        description = texte('description')
+
+        # Champ obligatoire
+        if type_assistance is None:
+            return JsonResponse({"created": False, "message": "Champs obligatoires manquants : type_assistance"}, status=400)
+
+        # Valeurs autorisées (identiques à Odoo)
+        if type_assistance not in dict(DemandeAssistance.TYPE_ASSISTANCE_CHOICES):
+            return JsonResponse({"created": False, "message": f"type_assistance invalide : {type_assistance}"}, status=400)
+
+        # Symptôme : seulement pour une panne
+        symptome = None
+        if type_assistance == 'panne':
+            if symptome_id is not None:
+                symptome = AssistanceSymptome.objects.filter(id=symptome_id, active=True).first() if symptome_id.isdigit() else None
+                if symptome is None:
+                    return JsonResponse({"created": False, "message": f"symptome_id invalide : {symptome_id}"}, status=400)
+
+        # Situation : seulement pour une clé perdue
+        situation = None
+        if type_assistance == 'cle_perdue':
+            if situation_id is not None:
+                situation = AssistanceSituation.objects.filter(id=situation_id, active=True).first() if situation_id.isdigit() else None
+                if situation is None:
+                    return JsonResponse({"created": False, "message": f"situation_id invalide : {situation_id}"}, status=400)
+
+        # Création : référence AST-NNNNN unique, statut 'recherche_agent', dates en UTC
+        maintenant = timezone.now()
+        demande = None
+        for essai in range(200):
+            reference = f"AST-{random.randint(10000, 99999)}"
+            if DemandeAssistance.objects.filter(name=reference).exists():
+                continue
+            try:
+                with db_transaction.atomic():
+                    demande = DemandeAssistance.objects.create(
+                        name=reference,
+                        statut='recherche_agent',
+                        type_assistance=type_assistance,
+                        lien_gps=lien_gps,
+                        symptome=symptome,
+                        situation=situation,
+                        description=description,
+                        date_creation=maintenant,
+                        create_date=maintenant,
+                        write_date=maintenant,
+                    )
+                break
+            except IntegrityError:
+                if DemandeAssistance.objects.filter(name=reference).exists():
+                    continue
+                raise
+        if demande is None:
+            return JsonResponse({"created": False, "message": "Impossible de générer une référence, réessayez."}, status=500)
+
+        # Mail à l'administration (non bloquant)
+        try:
+            libelle_type = dict(DemandeAssistance.TYPE_ASSISTANCE_CHOICES).get(type_assistance, type_assistance)
+            date_reception = timezone.localtime(maintenant).strftime("%d/%m/%Y à %H:%M")
+
+            lignes = [
+                ("Référence", reference),
+                ("Reçue le", date_reception),
+                ("Type d'assistance", libelle_type),
+            ]
+            if symptome is not None:
+                lignes.append(("Symptôme", symptome.name))
+            if situation is not None:
+                lignes.append(("Situation", situation.name))
+            lignes.append(("Position GPS", lien_gps or "-"))
+            lignes.append(("Description", description or "-"))
+
+            corps_texte = f"Nouvelle demande d'assistance ({reference})\n\n" + "\n".join(
+                f"{libelle} : {valeur}" for libelle, valeur in lignes
+            )
+
+            lignes_html = "".join(
+                f'<tr><td style="padding:8px 0;color:#888888;width:160px;vertical-align:top;">{html_escape(libelle)}</td>'
+                f'<td style="padding:8px 0;font-weight:bold;word-break:break-word;">{html_escape(str(valeur)).replace(chr(10), "<br>")}</td></tr>'
+                for libelle, valeur in lignes
+            )
+
+            bouton_gps = ""
+            if lien_gps and lien_gps.lower().startswith(("http://", "https://")):
+                bouton_gps = f"""
+    <tr>
+      <td style="padding:0 30px 25px 30px;">
+        <a href="{html_escape(lien_gps)}" style="display:inline-block;background-color:#f39c12;color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:6px;font-size:14px;font-weight:bold;">Voir la position</a>
+      </td>
+    </tr>"""
+
+            html_admin = f"""
+<div style="background-color:#f4f5f7;padding:30px 10px;font-family:Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background-color:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
+    <tr>
+      <td style="background-color:#1f2a44;padding:22px 30px;">
+        <div style="color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:1px;">SAFAR EL AMIR</div>
+        <div style="color:#e74c3c;font-size:14px;margin-top:4px;">Nouvelle demande d'assistance</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:25px 30px 25px 30px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;color:#333333;">
+          {lignes_html}
+        </table>
+      </td>
+    </tr>{bouton_gps}
+    <tr>
+      <td style="background-color:#f4f5f7;padding:12px 30px;font-size:11px;color:#999999;text-align:center;">
+        Demande envoyée depuis le formulaire « Assistance » du site safarelamir.com
+      </td>
+    </tr>
+  </table>
+</div>
+"""
+
+            send_mail(
+                f"SAFAR EL AMIR - Nouvelle demande d'assistance : {reference} ({libelle_type})",
+                corps_texte,
+                settings.DEFAULT_FROM_EMAIL,
+                ["youcef@safarelamir.com"],
+                html_message=html_admin,
+                fail_silently=False,
+            )
+        except Exception as e_mail:
+            print(f"[ASSISTANCE MAIL ECHEC] {type(e_mail).__name__}: {e_mail}")
+
+        return JsonResponse({"created": True, "message": "Demande enregistrée", "reference": reference, "id": demande.id}, status=201)
+
+    except Exception as e:
+        print(f"[ASSISTANCE] erreur : {e}")
+        return JsonResponse({"created": False, "message": str(e)}, status=400)
