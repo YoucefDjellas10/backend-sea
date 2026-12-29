@@ -8,6 +8,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 API_BASE_URL = config("API_BASE_URL", default="https://api.safarelamir.com")
 SITE_BASE_URL = config("SITE_BASE_URL", default="https://safarelamir.com")
 ODOO_FILESTORE_DIR = config("ODOO_FILESTORE_DIR")
+# API XML-RPC d'Odoo (photos des demandes d'assistance), utilisateur technique « API Site »
+ODOO_URL = config("ODOO_URL", default="http://127.0.0.1:8069")
+ODOO_DB = config("ODOO_DB", default="safarelamir")
+ODOO_API_LOGIN = config("ODOO_API_LOGIN", default="api@safarelamir.com")
+ODOO_API_KEY = config("ODOO_API_KEY", default="")
 
 SECRET_KEY = config('SECRET_KEY')
 DEBUG = config('DEBUG', default=False, cast=bool)

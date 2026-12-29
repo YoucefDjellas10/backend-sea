@@ -9387,10 +9387,67 @@ def avec_chauffeur_post(request):
         return JsonResponse({"created": False, "message": str(e)}, status=400)
 
 
+ASSISTANCE_PHOTOS_MAX = 10
+ASSISTANCE_PHOTO_TAILLE_MAX = 10 * 1024 * 1024  # 10 Mo par photo
+
+
+def _odoo_ajouter_photos_assistance(demande_id, fichiers):
+    """Envoie les photos à Odoo par XML-RPC (utilisateur technique API Site) et les lie
+    à la demande (champ photo_ids = table demande_assistance_photo_rel).
+    Renvoie (liste des ids ir.attachment créés, liste des erreurs)."""
+    import xmlrpc.client
+    ajoutees, erreurs = [], []
+    if not fichiers:
+        return ajoutees, erreurs
+    if not settings.ODOO_API_KEY:
+        return ajoutees, ["ODOO_API_KEY absent de la configuration : photos non enregistrées"]
+    try:
+        url = settings.ODOO_URL.rstrip('/')
+        common = xmlrpc.client.ServerProxy(url + '/xmlrpc/2/common', allow_none=True)
+        uid = common.authenticate(settings.ODOO_DB, settings.ODOO_API_LOGIN, settings.ODOO_API_KEY, {})
+        if not uid:
+            return ajoutees, ["Connexion à Odoo refusée (login ou clé API)"]
+        objet = xmlrpc.client.ServerProxy(url + '/xmlrpc/2/object', allow_none=True)
+    except Exception as e:
+        return ajoutees, [f"Odoo injoignable : {type(e).__name__}: {e}"]
+
+    for f in fichiers[:ASSISTANCE_PHOTOS_MAX]:
+        nom = os.path.basename(getattr(f, 'name', '') or 'photo.jpg')
+        try:
+            if f.size > ASSISTANCE_PHOTO_TAILLE_MAX:
+                erreurs.append(f"{nom} : fichier trop lourd (max 10 Mo)")
+                continue
+            mimetype = getattr(f, 'content_type', None) or mimetypes.guess_type(nom)[0] or ''
+            if not mimetype.startswith('image/'):
+                erreurs.append(f"{nom} : ce n'est pas une image")
+                continue
+            contenu = base64.b64encode(f.read()).decode('ascii')
+            att_id = objet.execute_kw(settings.ODOO_DB, uid, settings.ODOO_API_KEY, 'ir.attachment', 'create', [{
+                'name': nom,
+                'datas': contenu,
+                'res_model': 'demande.assistance',
+                'res_id': demande_id,
+                'mimetype': mimetype,
+            }])
+            ajoutees.append(att_id)
+        except Exception as e:
+            erreurs.append(f"{nom} : {type(e).__name__}: {e}")
+    if len(fichiers) > ASSISTANCE_PHOTOS_MAX:
+        erreurs.append(f"Seules les {ASSISTANCE_PHOTOS_MAX} premières photos ont été gardées")
+
+    if ajoutees:
+        try:
+            objet.execute_kw(settings.ODOO_DB, uid, settings.ODOO_API_KEY, 'demande.assistance', 'write',
+                             [[demande_id], {'photo_ids': [(4, a) for a in ajoutees]}])
+        except Exception as e:
+            erreurs.append(f"Photos créées mais non liées à la demande : {type(e).__name__}: {e}")
+    return ajoutees, erreurs
+
+
 @csrf_exempt
 def demande_assistance_post(request):
     # POST demande-assistance-post/ : nouvelle demande d'assistance depuis le site / l'application
-    # (les photos seront ajoutées plus tard via l'API Odoo)
+    # Photos : multipart/form-data, champ « photos » (plusieurs fichiers), envoyées à Odoo par XML-RPC
     if request.method != 'POST':
         return JsonResponse({"created": False, "message": "Seules les requêtes POST sont autorisées."}, status=405)
     try:
@@ -9487,6 +9544,12 @@ def demande_assistance_post(request):
         if demande is None:
             return JsonResponse({"created": False, "message": "Impossible de générer une référence, réessayez."}, status=500)
 
+        # Photos (multipart, champ « photos », plusieurs fichiers possibles) -> Odoo par XML-RPC
+        fichiers = request.FILES.getlist('photos') + request.FILES.getlist('photo')
+        photos_ids, photos_erreurs = _odoo_ajouter_photos_assistance(demande.id, fichiers)
+        for err in photos_erreurs:
+            print(f"[ASSISTANCE PHOTOS {reference}] {err}")
+
         # Mail à l'administration (non bloquant)
         try:
             libelle_type = dict(DemandeAssistance.TYPE_ASSISTANCE_CHOICES).get(type_assistance, type_assistance)
@@ -9507,6 +9570,7 @@ def demande_assistance_post(request):
                 lignes.append(("Réservation", reservation.name or reservation.id))
             lignes.append(("Position GPS", lien_gps or "-"))
             lignes.append(("Description", description or "-"))
+            lignes.append(("Photos", str(len(photos_ids))))
 
             corps_texte = f"Nouvelle demande d'assistance ({reference})\n\n" + "\n".join(
                 f"{libelle} : {valeur}" for libelle, valeur in lignes
@@ -9563,7 +9627,8 @@ def demande_assistance_post(request):
         except Exception as e_mail:
             print(f"[ASSISTANCE MAIL ECHEC] {type(e_mail).__name__}: {e_mail}")
 
-        return JsonResponse({"created": True, "message": "Demande enregistrée", "reference": reference, "id": demande.id}, status=201)
+        return JsonResponse({"created": True, "message": "Demande enregistrée", "reference": reference, "id": demande.id,
+                             "photos_ajoutees": len(photos_ids), "photos_erreurs": photos_erreurs}, status=201)
 
     except Exception as e:
         print(f"[ASSISTANCE] erreur : {e}")
