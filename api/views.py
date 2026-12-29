@@ -9388,7 +9388,7 @@ def avec_chauffeur_post(request):
 
 
 ASSISTANCE_PHOTOS_MAX = 10
-ASSISTANCE_PHOTO_TAILLE_MAX = 10 * 1024 * 1024  # 10 Mo par photo
+ASSISTANCE_PHOTOS_TOTAL_MAX = 20 * 1024 * 1024  # 20 Mo pour toutes les photos d'une demande
 
 
 def _odoo_ajouter_photos_assistance(demande_id, fichiers):
@@ -9411,11 +9411,12 @@ def _odoo_ajouter_photos_assistance(demande_id, fichiers):
     except Exception as e:
         return ajoutees, [f"Odoo injoignable : {type(e).__name__}: {e}"]
 
+    total = 0
     for f in fichiers[:ASSISTANCE_PHOTOS_MAX]:
         nom = os.path.basename(getattr(f, 'name', '') or 'photo.jpg')
         try:
-            if f.size > ASSISTANCE_PHOTO_TAILLE_MAX:
-                erreurs.append(f"{nom} : fichier trop lourd (max 10 Mo)")
+            if total + f.size > ASSISTANCE_PHOTOS_TOTAL_MAX:
+                erreurs.append(f"{nom} : refusée, les photos dépassent 20 Mo au total")
                 continue
             mimetype = getattr(f, 'content_type', None) or mimetypes.guess_type(nom)[0] or ''
             if not mimetype.startswith('image/'):
@@ -9430,6 +9431,7 @@ def _odoo_ajouter_photos_assistance(demande_id, fichiers):
                 'mimetype': mimetype,
             }])
             ajoutees.append(att_id)
+            total += f.size
         except Exception as e:
             erreurs.append(f"{nom} : {type(e).__name__}: {e}")
     if len(fichiers) > ASSISTANCE_PHOTOS_MAX:
