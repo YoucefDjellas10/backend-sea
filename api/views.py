@@ -9675,7 +9675,7 @@ def demande_assistance_post(request):
                 f"SAFAR EL AMIR - Nouvelle demande d'assistance : {reference} ({libelle_type})",
                 corps_texte,
                 settings.DEFAULT_FROM_EMAIL,
-                ["youcef@safarelamir.com"],
+                ["reservation@safarelamir.com", "contact@safarelamir.com"],
                 html_message=html_admin,
                 fail_silently=False,
             )
