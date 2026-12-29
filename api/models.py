@@ -2409,6 +2409,8 @@ class DemandeAssistance(models.Model):
     symptome = models.ForeignKey(AssistanceSymptome, on_delete=models.DO_NOTHING, db_column='symptome_id', null=True, blank=True, related_name='demandes')
     situation = models.ForeignKey(AssistanceSituation, on_delete=models.DO_NOTHING, db_column='situation_id', null=True, blank=True, related_name='demandes')
     description = models.TextField(null=True, blank=True)
+    client = models.ForeignKey(ListeClient, on_delete=models.DO_NOTHING, db_column='client', null=True, blank=True, related_name='demandes_assistance')
+    reservation = models.ForeignKey(Reservation, on_delete=models.DO_NOTHING, db_column='reservation', null=True, blank=True, related_name='demandes_assistance')
     date_creation = models.DateTimeField(null=True, blank=True)
     statut = models.CharField(max_length=50, choices=STATUT_CHOICES, default='recherche_agent')
     date_resolution = models.DateTimeField(null=True, blank=True)

@@ -9415,6 +9415,8 @@ def demande_assistance_post(request):
         symptome_id = texte('symptome_id')
         situation_id = texte('situation_id')
         description = texte('description')
+        client_id = texte('client_id')
+        reservation_id = texte('reservation_id')
 
         # Champ obligatoire
         if type_assistance is None:
@@ -9440,6 +9442,20 @@ def demande_assistance_post(request):
                 if situation is None:
                     return JsonResponse({"created": False, "message": f"situation_id invalide : {situation_id}"}, status=400)
 
+        # Client (optionnel)
+        client = None
+        if client_id is not None:
+            client = ListeClient.objects.filter(id=client_id).first() if client_id.isdigit() else None
+            if client is None:
+                return JsonResponse({"created": False, "message": f"client_id invalide : {client_id}"}, status=400)
+
+        # Réservation (optionnelle)
+        reservation = None
+        if reservation_id is not None:
+            reservation = Reservation.objects.filter(id=reservation_id).first() if reservation_id.isdigit() else None
+            if reservation is None:
+                return JsonResponse({"created": False, "message": f"reservation_id invalide : {reservation_id}"}, status=400)
+
         # Création : référence AST-NNNNN unique, statut 'recherche_agent', dates en UTC
         maintenant = timezone.now()
         demande = None
@@ -9457,6 +9473,8 @@ def demande_assistance_post(request):
                         symptome=symptome,
                         situation=situation,
                         description=description,
+                        client=client,
+                        reservation=reservation,
                         date_creation=maintenant,
                         create_date=maintenant,
                         write_date=maintenant,
@@ -9483,6 +9501,10 @@ def demande_assistance_post(request):
                 lignes.append(("Symptôme", symptome.name))
             if situation is not None:
                 lignes.append(("Situation", situation.name))
+            if client is not None:
+                lignes.append(("Client", str(client)))
+            if reservation is not None:
+                lignes.append(("Réservation", reservation.name or reservation.id))
             lignes.append(("Position GPS", lien_gps or "-"))
             lignes.append(("Description", description or "-"))
 
