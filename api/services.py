@@ -2033,9 +2033,9 @@ def ma_reservation_detail(ref, email, country_code):
         if total_modification != 0:
             recap_modification_reservation = {
                 "name": {
-                    "fr": "Modification de la réservation",
-                    "en": "Booking modification",
-                    "ar": "تعديل الحجز",
+                    "fr": "Prolongation",
+                    "en": "Extension",
+                    "ar": "تمديد",
                 },
                 "total": round(total_modification * taux_recap, 2),
                 "color": "black",
