@@ -3100,7 +3100,7 @@ def parametres_client_put_view(request):
     """
     Modifie les réglages du client (app mobile). Le front peut envoyer un seul champ.
     Body JSON : client_id (obligatoire) + un ou plusieurs de :
-    notif_reservation_paiement, notif_rappels, notif_offres (bool), langue_app, pays_id.
+    notif_reservation_paiement, notif_rappels, notif_offres (bool), langue_app, pays (code ISO 2 lettres : 'DZ', 'FR'...).
     """
     if request.method not in ('PUT', 'PATCH'):
         return JsonResponse({"status": "error", "message": "Seules les requêtes PUT sont autorisées."}, status=405)
@@ -3124,7 +3124,7 @@ def parametres_client_put_view(request):
     if not client:
         return JsonResponse({"status": "error", "message": "Client introuvable."}, status=400)
 
-    champs_autorises = ['notif_reservation_paiement', 'notif_rappels', 'notif_offres', 'langue_app', 'pays_id']
+    champs_autorises = ['notif_reservation_paiement', 'notif_rappels', 'notif_offres', 'langue_app', 'pays']
 
     champs_inconnus = []
     for cle in data.keys():
@@ -3151,18 +3151,21 @@ def parametres_client_put_view(request):
         client.langue_app = langue
         champs_a_modifier.append('langue_app')
 
-    if 'pays_id' in data:
-        pays_id = data.get('pays_id')
-        if pays_id is None or pays_id == "":
+    pays_obj = None
+    if 'pays' in data:
+        code_pays = data.get('pays')
+        if code_pays is None or code_pays == "":
             client.pays = None
         else:
-            try:
-                pays_id = int(pays_id)
-            except (TypeError, ValueError):
-                return JsonResponse({"status": "error", "message": "pays_id invalide."}, status=400)
-            if not pays_est_autorise(pays_id):
+            if not isinstance(code_pays, str):
+                return JsonResponse({"status": "error", "message": "pays invalide (code à 2 lettres attendu, ex. DZ)."}, status=400)
+            code_pays = code_pays.strip().upper()
+            if code_pays in PAYS_INTERDITS:
                 return JsonResponse({"status": "error", "message": "Ce pays n'est pas autorisé."}, status=400)
-            client.pays_id = pays_id
+            pays_obj = ResCountry.objects.filter(code=code_pays).first()
+            if not pays_obj:
+                return JsonResponse({"status": "error", "message": f"Pays inconnu : {code_pays}."}, status=400)
+            client.pays = pays_obj
         champs_a_modifier.append('pays')
 
     if not champs_a_modifier:
@@ -3181,7 +3184,7 @@ def parametres_client_put_view(request):
             "notif_rappels": client.notif_rappels,
             "notif_offres": client.notif_offres,
             "langue_app": client.langue_app,
-            "pays_id": client.pays_id,
+            "pays": client.pays.code if client.pays_id else None,
         }
     }, status=200)
 
