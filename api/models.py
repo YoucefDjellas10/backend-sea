@@ -1571,6 +1571,7 @@ class ContactMessage(models.Model):
     client = models.ForeignKey(ListeClient, on_delete=models.CASCADE, verbose_name='Client', db_column='client')
     create_date = models.DateTimeField(verbose_name='Date')
     sujet = models.ForeignKey(SujetContact, null=True, blank=True, on_delete=models.SET_NULL, db_column='sujet_id', db_constraint=False)
+    telephone = models.CharField(max_length=64, null=True, blank=True)
 
     def __str__(self):
         return self.name
