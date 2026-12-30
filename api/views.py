@@ -3095,6 +3095,96 @@ def ajouter_liste_attente(request):
     else:
         return JsonResponse({'status': 'error', 'message': 'Méthode non autorisée'}, status=405)
 
+@csrf_exempt
+def parametres_client_put_view(request):
+    """
+    Modifie les réglages du client (app mobile). Le front peut envoyer un seul champ.
+    Body JSON : client_id (obligatoire) + un ou plusieurs de :
+    notif_reservation_paiement, notif_rappels, notif_offres (bool), langue_app, pays_id.
+    """
+    if request.method not in ('PUT', 'PATCH'):
+        return JsonResponse({"status": "error", "message": "Seules les requêtes PUT sont autorisées."}, status=405)
+
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"status": "error", "message": "JSON invalide."}, status=400)
+
+    if not isinstance(data, dict):
+        return JsonResponse({"status": "error", "message": "JSON invalide."}, status=400)
+
+    client_id = data.get('client_id')
+    if not client_id:
+        return JsonResponse({"status": "error", "message": "client_id est requis."}, status=400)
+
+    try:
+        client = ListeClient.objects.filter(id=int(client_id)).first()
+    except (TypeError, ValueError):
+        client = None
+    if not client:
+        return JsonResponse({"status": "error", "message": "Client introuvable."}, status=400)
+
+    champs_autorises = ['notif_reservation_paiement', 'notif_rappels', 'notif_offres', 'langue_app', 'pays_id']
+
+    champs_inconnus = []
+    for cle in data.keys():
+        if cle != 'client_id' and cle not in champs_autorises:
+            champs_inconnus.append(cle)
+    if champs_inconnus:
+        return JsonResponse({"status": "error", "message": f"Champ(s) inconnu(s) : {', '.join(champs_inconnus)}."}, status=400)
+
+    champs_a_modifier = []
+
+    for champ in ['notif_reservation_paiement', 'notif_rappels', 'notif_offres']:
+        if champ in data:
+            valeur = data.get(champ)
+            if not isinstance(valeur, bool):
+                return JsonResponse({"status": "error", "message": f"{champ} doit être true ou false."}, status=400)
+            setattr(client, champ, valeur)
+            champs_a_modifier.append(champ)
+
+    if 'langue_app' in data:
+        langue = data.get('langue_app')
+        langues_valides = [code for code, label in ListeClient.LANGUES_APP]
+        if langue not in langues_valides:
+            return JsonResponse({"status": "error", "message": f"langue_app invalide. Valeurs possibles : {', '.join(langues_valides)}."}, status=400)
+        client.langue_app = langue
+        champs_a_modifier.append('langue_app')
+
+    if 'pays_id' in data:
+        pays_id = data.get('pays_id')
+        if pays_id is None or pays_id == "":
+            client.pays = None
+        else:
+            try:
+                pays_id = int(pays_id)
+            except (TypeError, ValueError):
+                return JsonResponse({"status": "error", "message": "pays_id invalide."}, status=400)
+            if not pays_est_autorise(pays_id):
+                return JsonResponse({"status": "error", "message": "Ce pays n'est pas autorisé."}, status=400)
+            client.pays_id = pays_id
+        champs_a_modifier.append('pays')
+
+    if not champs_a_modifier:
+        return JsonResponse({"status": "error", "message": "Aucun paramètre à modifier."}, status=400)
+
+    try:
+        client.save(update_fields=champs_a_modifier)
+    except Exception as e:
+        print(f"[PARAMETRES CLIENT] erreur client {client.id} : {e}")
+        return JsonResponse({"status": "error", "message": "Erreur lors de l'enregistrement."}, status=500)
+
+    return JsonResponse({
+        "status": "ok",
+        "parametres": {
+            "notif_reservation_paiement": client.notif_reservation_paiement,
+            "notif_rappels": client.notif_rappels,
+            "notif_offres": client.notif_offres,
+            "langue_app": client.langue_app,
+            "pays_id": client.pays_id,
+        }
+    }, status=200)
+
 @cache_page(300)
 def sujets_contact_view(request):
     if request.method != 'GET':

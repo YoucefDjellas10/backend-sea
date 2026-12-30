@@ -60,6 +60,7 @@ urlpatterns += [
     path('create-account/', create_account_view, name='create_account'),
     path('contact-messages/', create_contact_message, name='contact-message-create'),
     path('sujets-contact/', sujets_contact_view, name='sujets-contact'),
+    path('parametres-client/', parametres_client_put_view, name='parametres-client'),
     path('ajouter-liste-attente/', ajouter_liste_attente, name='ajouter_liste_attente'),
     path('categories/', get_all_categories, name='categories-list'),
     path('protection-request/', protection_request_view, name='protection-request-view'),
