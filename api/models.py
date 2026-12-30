@@ -1572,6 +1572,8 @@ class ContactMessage(models.Model):
     create_date = models.DateTimeField(verbose_name='Date')
     sujet = models.ForeignKey(SujetContact, null=True, blank=True, on_delete=models.SET_NULL, db_column='sujet_id', db_constraint=False)
     telephone = models.CharField(max_length=64, null=True, blank=True)
+    source = models.CharField(max_length=20, default='site',
+                              choices=[('site', 'Site web'), ('application', 'Application')])
 
     def __str__(self):
         return self.name
