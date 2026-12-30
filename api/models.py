@@ -2536,3 +2536,90 @@ class MobileToken(models.Model):
 
     def __str__(self):
         return f"{self.client_id} - {self.plateforme} - {self.appareil}"
+
+
+class NotificationType(models.Model):
+    """Types de notification (filtres de l'app). Chercher par code, jamais par id."""
+    code = models.CharField(max_length=64, unique=True)   # reservation, rappels, alertes, emails (offres plus tard)
+    name = models.CharField(max_length=255)
+    preference = models.CharField(max_length=32, null=True, blank=True)   # reservation_paiement | rappels | offres | critique
+    icone = models.CharField(max_length=64, null=True, blank=True)
+    sequence = models.IntegerField(null=True, blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = 'notification_type'
+
+    def __str__(self):
+        return f"{self.code}"
+
+
+class NotificationModele(models.Model):
+    """Sous-types (modèles) de notification. Chercher par code (ex. 'retour_1h')."""
+    type = models.ForeignKey(
+        'NotificationType',
+        on_delete=models.PROTECT,
+        db_column='type_id',
+        related_name='modeles'
+    )
+    code = models.CharField(max_length=64, unique=True)
+    name = models.CharField(max_length=255)
+    description = models.TextField(null=True, blank=True)
+    titre = models.CharField(max_length=255)
+    contenu = models.TextField(null=True, blank=True)
+    icone = models.CharField(max_length=64, null=True, blank=True)
+    avec_bouton = models.BooleanField(default=False)
+    bouton_nom = models.CharField(max_length=255, null=True, blank=True)
+    sequence = models.IntegerField(null=True, blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = 'notification_modele'
+
+    def __str__(self):
+        return f"{self.code}"
+
+
+class NotificationClient(models.Model):
+    """Notifications reçues par un client (titre/contenu/bouton/icône copiés au moment de l'envoi)."""
+    client = models.ForeignKey(
+        'ListeClient',
+        on_delete=models.CASCADE,
+        db_column='client_id',
+        related_name='notifications'
+    )
+    modele = models.ForeignKey(
+        'NotificationModele',
+        on_delete=models.PROTECT,
+        db_column='modele_id',
+        null=True,
+        blank=True,
+        related_name='notifications_client'
+    )
+    type = models.ForeignKey(
+        'NotificationType',
+        on_delete=models.PROTECT,
+        db_column='type_id',
+        null=True,
+        blank=True,
+        related_name='notifications_client'
+    )
+    titre = models.CharField(max_length=255)
+    sous_titre = models.CharField(max_length=255, null=True, blank=True)
+    contenu = models.TextField(null=True, blank=True)   # HTML possible
+    bouton_nom = models.CharField(max_length=255, null=True, blank=True)
+    icone = models.CharField(max_length=64, null=True, blank=True)
+    lu = models.BooleanField(default=False)
+    create_date = models.DateTimeField(null=True, blank=True)
+    write_date = models.DateTimeField(null=True, blank=True)
+    create_uid = models.IntegerField(null=True, blank=True)
+    write_uid = models.IntegerField(null=True, blank=True)
+
+    class Meta:
+        managed = False
+        db_table = 'notification_client'
+
+    def __str__(self):
+        return f"{self.client_id} - {self.titre}"
