@@ -2418,7 +2418,11 @@ def create_account(email, nom, prenom, phone , birthday, permis_date):
             total_points_char="0 pts",
             total_points=0,
             create_date=datetime.now(),
-            code_prime = code_prime
+            code_prime = code_prime,
+            notif_reservation_paiement = True,
+            notif_rappels = True,
+            notif_offres = False,
+            langue_app = 'fr'
         )
         client_create.save()
         max_retries = 3
@@ -7190,3 +7194,76 @@ def send_mail_historique(reservation_id, type_mail, sujet, message, expediteur, 
     for destinataire in destinataires:
         enregistrer_historique_email(reservation_id, type_mail, destinataire, bool(resultat))
     return resultat
+
+
+# =====================================================================
+# App mobile : tokens push (table mobile_token) + pays (res_country)
+# Pas encore de route : fonctions prêtes pour les futures vues.
+# =====================================================================
+
+def pays_autorises_queryset():
+    """Liste des pays à envoyer à l'app : tous sauf Israël (IL)."""
+    return ResCountry.objects.exclude(code__in=PAYS_INTERDITS).order_by('code')
+
+
+def pays_est_autorise(pays_id):
+    """True si pays_id existe et n'est pas interdit. À appeler avant d'enregistrer pays_id."""
+    if not pays_id:
+        return False
+    return ResCountry.objects.filter(id=pays_id).exclude(code__in=PAYS_INTERDITS).exists()
+
+
+@transaction.atomic
+def enregistrer_mobile_token(client, token, plateforme=None, appareil=None, version_app=None, ancien_token=None):
+    """
+    Upsert sur token (connexion, ouverture de l'app ou nouveau token).
+    - token existant : réattribué au client connecté, active=True.
+    - sinon : création.
+    - ancien_token (token renouvelé par Firebase) : passé à active=False.
+    """
+    maintenant = timezone.now()
+
+    if ancien_token and ancien_token != token:
+        MobileToken.objects.filter(token=ancien_token).update(
+            active=False,
+            write_date=maintenant
+        )
+
+    mobile_token, created = MobileToken.objects.update_or_create(
+        token=token,
+        defaults={
+            "client": client,
+            "plateforme": plateforme,
+            "appareil": appareil,
+            "version_app": version_app,
+            "date_derniere_utilisation": maintenant,
+            "active": True,
+            "write_date": maintenant,
+        },
+        create_defaults={
+            "client": client,
+            "plateforme": plateforme,
+            "appareil": appareil,
+            "version_app": version_app,
+            "date_derniere_utilisation": maintenant,
+            "active": True,
+            "create_date": maintenant,
+            "write_date": maintenant,
+        },
+    )
+    return mobile_token
+
+
+def desactiver_mobile_token(token):
+    """Déconnexion, ou token refusé par FCM/APNs (UNREGISTERED, NotRegistered...)."""
+    return MobileToken.objects.filter(token=token, active=True).update(
+        active=False,
+        write_date=timezone.now()
+    )
+
+
+def tokens_actifs_client(client_id):
+    """Tous les tokens actifs d'un client (plusieurs téléphones possibles)."""
+    return list(
+        MobileToken.objects.filter(client_id=client_id, active=True).values_list('token', flat=True)
+    )

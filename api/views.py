@@ -434,6 +434,10 @@ def creer_reservation(request):
                     nd_client = ListeClient.objects.create(
                         nom = nd_nom,
                         prenom = nd_prenom,
+                        notif_reservation_paiement = True,
+                        notif_rappels = True,
+                        notif_offres = False,
+                        langue_app = 'fr',
                     )
                     if not nd_client:
                         return JsonResponse({"error": "pas de nd client"}, status=400)

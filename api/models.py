@@ -438,7 +438,33 @@ class SoldeParrainage(models.Model):
         return self.name
 
 
+class ResCountry(models.Model):
+    """Table standard Odoo des pays (lecture seule côté backend)."""
+    code = models.CharField(max_length=2, null=True, blank=True)
+    name = models.JSONField(null=True, blank=True)   # JSONB traduit : name['fr_FR'], name['en_US']...
+    phone_code = models.IntegerField(null=True, blank=True)
+
+    class Meta:
+        managed = False
+        db_table = 'res_country'
+
+    def __str__(self):
+        return f"{self.code}"
+
+
+# Pays interdits pour le client (Israël). La Palestine est 'PS'.
+PAYS_INTERDITS = ['IL']
+
+
 class ListeClient(models.Model):
+    LANGUES_APP = [
+        ('fr', 'Français'),
+        ('ar', 'Arabe'),
+        ('en', 'Anglais'),
+        ('es', 'Espagnol'),
+        ('pt', 'Portugais'),
+        ('tr', 'Turc'),
+    ]
     CIVILITE_CHOICES = [
         ('Mr', 'M.'),
         ('Mme', 'Mme'),
@@ -519,6 +545,20 @@ class ListeClient(models.Model):
     create_date = models.DateTimeField(null=True, blank=True)
     otp_attempts = models.IntegerField(default=0)
 
+    # Réglages app mobile (valables pour tous les téléphones du client)
+    notif_reservation_paiement = models.BooleanField(default=True)
+    notif_rappels = models.BooleanField(default=True)
+    notif_offres = models.BooleanField(default=False)
+    langue_app = models.CharField(max_length=5, choices=LANGUES_APP, default='fr')
+    pays = models.ForeignKey(
+        'ResCountry',
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        db_column='pays_id',
+        related_name='clients'
+    )
+
     class Meta:
         db_table = 'liste_client'
         managed = False
@@ -535,6 +575,12 @@ class ListeClient(models.Model):
         self.total_points_char = f"{self.total_points} pts" if self.total_points is not None else ""
 
     def save(self, *args, **kwargs):
+        # Contrôles app mobile (Odoo ne contrôle pas les écritures directes)
+        if self.langue_app and self.langue_app not in [code for code, label in self.LANGUES_APP]:
+            raise ValueError(f"langue_app invalide : {self.langue_app}")
+        if self.pays_id:
+            if ResCountry.objects.filter(id=self.pays_id, code__in=PAYS_INTERDITS).exists():
+                raise ValueError("Ce pays n'est pas autorisé.")
         self.compute_full_name()
         self.compute_total_points_char()
         super().save(*args, **kwargs)
@@ -2458,3 +2504,35 @@ class DemandeAssistancePhotoRel(models.Model):
         db_table = 'demande_assistance_photo_rel'
         managed = False
         unique_together = (('demande_id', 'attachment_id'),)
+
+
+class MobileToken(models.Model):
+    """Un enregistrement = une installation de l'app (un téléphone). Token UNIQUE."""
+    PLATEFORMES = [
+        ('android', 'Android'),
+        ('ios', 'iOS'),
+    ]
+
+    client = models.ForeignKey(
+        'ListeClient',
+        on_delete=models.CASCADE,
+        db_column='client_id',
+        related_name='mobile_tokens'
+    )
+    token = models.CharField(max_length=4096, unique=True)
+    plateforme = models.CharField(max_length=10, choices=PLATEFORMES, null=True, blank=True)
+    appareil = models.CharField(max_length=255, null=True, blank=True)
+    version_app = models.CharField(max_length=50, null=True, blank=True)
+    date_derniere_utilisation = models.DateTimeField(null=True, blank=True)
+    active = models.BooleanField(default=True)
+    create_date = models.DateTimeField(null=True, blank=True)
+    write_date = models.DateTimeField(null=True, blank=True)
+    create_uid = models.IntegerField(null=True, blank=True)
+    write_uid = models.IntegerField(null=True, blank=True)
+
+    class Meta:
+        managed = False
+        db_table = 'mobile_token'
+
+    def __str__(self):
+        return f"{self.client_id} - {self.plateforme} - {self.appareil}"

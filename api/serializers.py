@@ -63,6 +63,11 @@ class ListeClientSerializer(serializers.ModelSerializer):
         model = ListeClient
         fields = "__all__"
 
+    def validate_pays(self, value):
+        if value and value.code in PAYS_INTERDITS:
+            raise serializers.ValidationError("Ce pays n'est pas autorisé.")
+        return value
+
 class SaisonSerializer(serializers.ModelSerializer):
     class Meta:
         model = Saison
