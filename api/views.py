@@ -41,6 +41,7 @@ from .utils import verify_account_token, ACCOUNT_TOKEN_MAX_AGE_DAYS
 from django.core.serializers.json import DjangoJSONEncoder
 import traceback
 from django.db import transaction
+from django.views.decorators.cache import cache_page
 
 
 logger = logging.getLogger(__name__)
@@ -3090,6 +3091,24 @@ def ajouter_liste_attente(request):
     else:
         return JsonResponse({'status': 'error', 'message': 'Méthode non autorisée'}, status=405)
 
+@cache_page(300)
+def sujets_contact_view(request):
+    if request.method != 'GET':
+        return JsonResponse({"message": "Seules les requêtes GET sont autorisées."}, status=405)
+
+    sujets = SujetContact.objects.filter(active=True).order_by('sequence', 'id')
+
+    resultat = []
+    for sujet in sujets:
+        resultat.append({
+            "id": sujet.id,
+            "nom": sujet.name,
+            "description": sujet.description or "",
+            "icone": sujet.icone,
+        })
+
+    return JsonResponse(resultat, safe=False, status=200)
+
 @csrf_exempt
 def create_contact_message(request):
     if request.method == 'POST':
@@ -3099,6 +3118,7 @@ def create_contact_message(request):
             email = data.get('email')
             message_text = data.get('message') 
             client_id = data.get('client_id')
+            sujet_id = data.get('sujet_id')
 
             if not nom_complet or not email or not message_text : 
                 return JsonResponse({"created": False, "message": "les champs nom_complet et email et message_text sont requis."}, status=405)
@@ -3112,6 +3132,14 @@ def create_contact_message(request):
             else : 
                 client = None
 
+            # Sujet choisi : ignoré (NULL) s'il est absent, inexistant ou inactif
+            sujet = None
+            if sujet_id :
+                try:
+                    sujet = SujetContact.objects.filter(id=int(sujet_id), active=True).first()
+                except (TypeError, ValueError):
+                    sujet = None
+
             ContactMessage.objects.create(
                 name=name,
                 nom_complet=nom_complet,
@@ -3119,6 +3147,7 @@ def create_contact_message(request):
                 message=message_text, 
                 client=client,
                 create_date=create_date,
+                sujet=sujet,
             )
 
             # Envoi du message de contact par mail (non bloquant)
@@ -3127,6 +3156,7 @@ def create_contact_message(request):
 
                 corps_contact = (
                     f"Nouveau message de contact ({name})\n\n"
+                    f"Sujet : {sujet.name if sujet else '-'}\n"
                     f"Nom et prénom : {nom_complet}\n"
                     f"E-mail : {email}\n\n"
                     f"Message :\n{message_text}\n"
@@ -3136,6 +3166,7 @@ def create_contact_message(request):
                 email_html = html_escape(email)
                 message_html = html_escape(message_text).replace("\n", "<br>")
                 date_html = create_date.strftime("%d/%m/%Y à %H:%M")
+                sujet_html = html_escape(sujet.name) if sujet else "-"
 
                 html_contact = f"""
 <div style="background-color:#f4f5f7;padding:30px 10px;font-family:Arial,Helvetica,sans-serif;">
@@ -3156,6 +3187,10 @@ def create_contact_message(request):
           <tr>
             <td style="padding:8px 0;color:#888888;">Date</td>
             <td style="padding:8px 0;">{date_html}</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 0;color:#888888;">Sujet</td>
+            <td style="padding:8px 0;font-weight:bold;">{sujet_html}</td>
           </tr>
           <tr>
             <td style="padding:8px 0;color:#888888;">Nom et prénom</td>

@@ -1547,6 +1547,22 @@ class BookCar(models.Model):
         super().save(*args, **kwargs)
 
 
+class SujetContact(models.Model):
+    name = models.CharField(max_length=255)
+    description = models.CharField(max_length=255, null=True, blank=True)
+    icone = models.CharField(max_length=64)
+    sequence = models.IntegerField(null=True)
+    active = models.BooleanField(default=True)
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        managed = False
+        db_table = 'sujet_contact'
+        ordering = ['sequence', 'id']
+
+
 class ContactMessage(models.Model):
     name = models.CharField(max_length=255, verbose_name='ID', editable=False)
     nom_complet = models.CharField(max_length=255, verbose_name='Nom Complet', editable=False)
@@ -1554,6 +1570,7 @@ class ContactMessage(models.Model):
     message = models.TextField(verbose_name='Message', editable=False)
     client = models.ForeignKey(ListeClient, on_delete=models.CASCADE, verbose_name='Client', db_column='client')
     create_date = models.DateTimeField(verbose_name='Date')
+    sujet = models.ForeignKey(SujetContact, null=True, blank=True, on_delete=models.SET_NULL, db_column='sujet_id', db_constraint=False)
 
     def __str__(self):
         return self.name
