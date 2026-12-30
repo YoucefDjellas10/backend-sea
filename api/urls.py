@@ -109,5 +109,6 @@ urlpatterns += [
     path("reservation/", reservation_detail_view, name="reservation_detail"),
     path("avec-chauffeur-post/", avec_chauffeur_post, name="avec_chauffeur_post"),
     path("demande-assistance-post/", demande_assistance_post, name="demande_assistance_post"),
+    path("demande-assistance-get/", demande_assistance_get, name="demande_assistance_get"),
 
 ]

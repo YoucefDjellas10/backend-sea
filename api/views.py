@@ -9688,3 +9688,121 @@ def demande_assistance_post(request):
     except Exception as e:
         print(f"[ASSISTANCE] erreur : {e}")
         return JsonResponse({"created": False, "message": str(e)}, status=400)
+
+
+@csrf_exempt
+def demande_assistance_get(request):
+    # GET demande-assistance-get/?client_id= : écran « Assistance » du site / de l'application
+    # - réservation en cours du client (maintenant entre date_heure_debut et date_heure_fin)
+    # - types d'assistance, avec les symptômes sous « panne » et les situations sous « clé perdue »
+    # Libellés en dictionnaire de langues : seulement « fr » pour l'instant (en / ar à ajouter plus tard)
+    if request.method != 'GET':
+        return JsonResponse({"success": False, "message": "Seules les requêtes GET sont autorisées."}, status=405)
+    try:
+        client_id = (request.GET.get('client_id') or '').strip()
+        if client_id and not client_id.isdigit():
+            return JsonResponse({"success": False, "message": f"client_id invalide : {client_id}"}, status=400)
+
+        # Réservation en cours du client
+        reservation_en_cours = None
+        if client_id:
+            maintenant = timezone.now()
+            reservation = (
+                Reservation.objects
+                .select_related('modele', 'lieu_depart')
+                .filter(
+                    client_id=int(client_id),
+                    date_heure_debut__lte=maintenant,
+                    date_heure_fin__gte=maintenant,
+                    status__in=['confirmee', 'confirme'],
+                )
+                .exclude(etat_reservation='annule')
+                .order_by('-date_heure_debut')
+                .first()
+            )
+            if reservation is not None:
+                photo = None
+                if reservation.modele is not None and reservation.modele.photo_link:
+                    photo = reservation.modele.photo_link
+                else:
+                    photo = reservation.photo_link
+
+                lieu_depart = None
+                if reservation.lieu_depart is not None:
+                    lieu_depart = {
+                        "id": reservation.lieu_depart.id,
+                        "name": {
+                            "fr": reservation.lieu_depart.name,
+                            "en": reservation.lieu_depart.name_en,
+                            "ar": reservation.lieu_depart.name_ar,
+                        },
+                    }
+
+                reservation_en_cours = {
+                    "id": reservation.id,
+                    "reference": reservation.name,
+                    "model_name": reservation.modele.name if reservation.modele is not None else reservation.model_name,
+                    "lieu_depart": lieu_depart,
+                    "date_depart_char": reservation.date_depart_char,
+                    "heure_depart_char": reservation.heure_depart_char,
+                    "photo": photo,
+                }
+
+        # Symptômes actifs (pour une panne)
+        symptomes = []
+        for s in AssistanceSymptome.objects.filter(active=True).order_by('sequence', 'id'):
+            symptomes.append({
+                "id": s.id,
+                "name": {
+                    "fr": s.name,
+                },
+            })
+
+        # Situations actives (pour une clé perdue)
+        situations = []
+        for s in AssistanceSituation.objects.filter(active=True).order_by('sequence', 'id'):
+            situations.append({
+                "id": s.id,
+                "name": {
+                    "fr": s.name,
+                },
+            })
+
+        types_assistance = [
+            {
+                "code": "panne",
+                "name": {
+                    "fr": "Panne",
+                },
+                "symptomes": symptomes,
+            },
+            {
+                "code": "accident",
+                "name": {
+                    "fr": "Accident",
+                },
+            },
+            {
+                "code": "crevaison",
+                "name": {
+                    "fr": "Crevaison",
+                },
+            },
+            {
+                "code": "cle_perdue",
+                "name": {
+                    "fr": "Clé perdue",
+                },
+                "situations": situations,
+            },
+        ]
+
+        return JsonResponse({
+            "success": True,
+            "reservation_en_cours": reservation_en_cours,
+            "types_assistance": types_assistance,
+        }, status=200, json_dumps_params={"ensure_ascii": False})
+
+    except Exception as e:
+        print(f"[ASSISTANCE GET] erreur : {e}")
+        return JsonResponse({"success": False, "message": str(e)}, status=400)
