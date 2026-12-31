@@ -10398,15 +10398,15 @@ def reservation_degradations_get(request):
             .order_by('id')
         )
 
-        ids_avec_photo = set()
+        photos_par_degradation = {}  # degradation.id -> ir_attachment.id
         if lignes:
             try:
                 with connection.cursor() as cursor:
                     cursor.execute(
-                        "SELECT res_id FROM ir_attachment WHERE res_model = 'degradation' AND res_field = 'photo' AND res_id = ANY(%s)",
+                        "SELECT res_id, MAX(id) FROM ir_attachment WHERE res_model = 'degradation' AND res_field = 'photo' AND res_id = ANY(%s) GROUP BY res_id",
                         [[d.id for d in lignes]],
                     )
-                    ids_avec_photo = {r[0] for r in cursor.fetchall()}
+                    photos_par_degradation = {r[0]: r[1] for r in cursor.fetchall()}
             except Exception as e_photo:
                 print(f"[RESERVATION DEGRADATIONS {ref}] photos : {type(e_photo).__name__}: {e_photo}")
 
@@ -10428,7 +10428,11 @@ def reservation_degradations_get(request):
                 "libelle": libelle,
                 "montant": montant,
                 "couvert": montant == 0,
-                "has_photo": d.id in ids_avec_photo,
+                "has_photo": d.id in photos_par_degradation,
+                "photo_link": (
+                    f"{settings.API_BASE_URL}/degradation/{d.id}/photo/{photos_par_degradation[d.id]}/"
+                    if d.id in photos_par_degradation else None
+                ),
             })
         total_degats = round(total_degats, 2)
 
@@ -10537,3 +10541,27 @@ def reservation_degradations_get(request):
     except Exception as e:
         print(f"[RESERVATION DEGRADATIONS] erreur : {type(e).__name__}: {e}")
         return JsonResponse({"success": False, "message": str(e)}, status=400)
+
+
+def degradation_photo_by_res(request, degradation_id, attachment_id):
+    """Sert la photo d'une dégradation (champ Odoo degradation.photo = ir_attachment res_field 'photo'),
+    lue dans le filestore, comme livraison_photo_by_res. Lien utilisable directement comme source d'image."""
+    from django.db import connection
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT store_fname, mimetype, name FROM ir_attachment "
+            "WHERE id = %s AND res_model = 'degradation' AND res_field = 'photo' AND res_id = %s",
+            [attachment_id, degradation_id],
+        )
+        ligne = cursor.fetchone()
+    if not ligne or not ligne[0]:
+        raise Http404("Photo introuvable pour cette dégradation")
+    store_fname, mimetype, nom = ligne
+    path = os.path.join(settings.ODOO_FILESTORE_DIR, *store_fname.split('/'))
+    if not os.path.exists(path):
+        logger.error(f"Fichier introuvable: {path}")
+        raise Http404("Fichier introuvable")
+    with open(path, 'rb') as f:
+        raw = f.read()
+    mimetype = mimetype or mimetypes.guess_type(nom or '')[0] or 'image/jpeg'
+    return HttpResponse(raw, content_type=mimetype)

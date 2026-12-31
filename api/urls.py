@@ -116,5 +116,6 @@ urlpatterns += [
     path("contestation-frais-get/", contestation_frais_get, name="contestation_frais_get"),
     path("degradation-photo/", degradation_photo_get, name="degradation_photo_get"),
     path("reservation-degradations/", reservation_degradations_get, name="reservation_degradations_get"),
+    path('degradation/<int:degradation_id>/photo/<int:attachment_id>/', degradation_photo_by_res, name='degradation_photo'),
 
 ]
