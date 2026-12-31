@@ -7373,6 +7373,12 @@ def lien_gerer_ma_reservation(reservation):
     return "https://www.safarelamir.com/gerer-ma-reservation?" + urlencode({"ref": reservation.name, "email": email})
 
 
+def contenu_gerer_ma_reservation(reservation):
+    """Contenu texte : 'Gérer ma réservation - <ref> - <email client>'."""
+    email_client = reservation.client.email if reservation.client_id and reservation.client.email else (reservation.email or "")
+    return f"Gérer ma réservation - {reservation.name} - {email_client}"
+
+
 def notif_reservation_confirmee(reservation):
     """Sous-type reservation_confirmee : {reservation_number}, {start_date}, {end_date}, {place}."""
     try:
@@ -7382,9 +7388,22 @@ def notif_reservation_confirmee(reservation):
             "end_date": date_char_notification(reservation.date_retour_char, reservation.date_heure_fin),
             "place": reservation.lieu_depart.name if reservation.lieu_depart_id else "",
         }
-        email_client = reservation.client.email if reservation.client_id and reservation.client.email else (reservation.email or "")
-        contenu = f"Gérer ma réservation - {reservation.name} - {email_client}"
-        return creer_notification_client(reservation.client, "reservation_confirmee", variables, contenu=contenu)
+        return creer_notification_client(reservation.client, "reservation_confirmee", variables,
+                                         contenu=contenu_gerer_ma_reservation(reservation))
     except Exception as e:
         print(f"[NOTIFICATION] erreur reservation_confirmee reservation {getattr(reservation, 'id', None)} : {e}")
+        return None
+
+
+def notif_bienvenue_bord(reservation):
+    """Sous-type bienvenue_bord (livraison réussie) : {model_name}."""
+    try:
+        model_name = reservation.model_name or (reservation.modele.name if reservation.modele_id else "")
+        variables = {
+            "model_name": model_name,
+        }
+        return creer_notification_client(reservation.client, "bienvenue_bord", variables,
+                                         contenu=contenu_gerer_ma_reservation(reservation))
+    except Exception as e:
+        print(f"[NOTIFICATION] erreur bienvenue_bord reservation {getattr(reservation, 'id', None)} : {e}")
         return None

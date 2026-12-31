@@ -1925,6 +1925,7 @@ def pick_up_mail_view(request):
                     fail_silently=False,
                 ) 
 
+                notif_bienvenue_bord(livraison.reservation)
                 return JsonResponse({'message': "Opération réussie"}, status=200)      
                 
             except Exception as mail_error:
