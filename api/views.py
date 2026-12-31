@@ -1088,6 +1088,7 @@ def confirme_reservation_view(request):
 
 
         enregistrer_historique_statut(reservation, "changement_statut", statut_avant_historique, "confirmee", "backoffice", did_by=did_by)
+        notif_reservation_confirmee(reservation)
         return JsonResponse({'operation': "operation terminé"}, status=200)
 
     except Exception as e:
@@ -5436,6 +5437,8 @@ def add_reservation_post_view(request):
 
         enregistrer_historique_statut(reservation, "creation", None, reservation.status,
                                       "backoffice" if data.get("did_by") else "client", did_by=data.get("did_by"))
+        if reservation.status == "confirmee":
+            notif_reservation_confirmee(reservation)
 
         montant_a_paye = to_pay if to_pay>0 else last_total
         dbg("26. reservation creee id:", reservation.id, "name:", reservation.name, "| montant_a_paye:", montant_a_paye)
@@ -5586,6 +5589,7 @@ def stripe_webhook_reservation_(request):
                     reservation.save()
                     print("[DEBUG] ✅ status passé à 'confirmee' et sauvegardé")
                     enregistrer_historique_statut(reservation, "changement_statut", statut_avant_historique, "confirmee", "systeme")
+                    notif_reservation_confirmee(reservation)
 
                     print(f"[DEBUG] parrain={reservation.parrain!r} feuil_red={reservation.feuil_red!r}")
                     if reservation.parrain and reservation.feuil_red != 0:

@@ -7267,3 +7267,123 @@ def tokens_actifs_client(client_id):
     return list(
         MobileToken.objects.filter(client_id=client_id, active=True).values_list('token', flat=True)
     )
+
+
+# =====================================================================
+# Notifications app : enregistrement dans notification_client (pas d'envoi push pour l'instant)
+# =====================================================================
+
+def format_date_notification(dt):
+    """Date + heure locale (Africa/Algiers) au format '05/01/2027 à 10 h 30'."""
+    if not dt:
+        return ""
+    if timezone.is_aware(dt):
+        dt = timezone.localtime(dt)
+    return f"{dt.strftime('%d/%m/%Y')} à {dt.hour:02d} h {dt.minute:02d}"
+
+
+def remplacer_variables_notification(texte, variables):
+    """Remplace chaque {nom} par sa valeur. Les variables absentes restent telles quelles."""
+    if not texte:
+        return texte
+    for nom, valeur in variables.items():
+        texte = texte.replace("{" + nom + "}", "" if valeur is None else str(valeur))
+    return texte
+
+
+def creer_notification_client(client, code_modele, variables=None, contenu=None):
+    """
+    Crée une ligne notification_client pour le client (jamais bloquant).
+    - sous-type cherché par code ; rien si le sous-type ou le type est inactif ;
+    - respecte le réglage du client (preference 'critique' = toujours) ;
+    - titre du sous-type -> titre ; contenu du sous-type -> sous_titre (variables remplacées) ;
+    - bouton / icône copiés depuis le sous-type actuel ;
+    - contenu : texte/HTML propre à chaque sous-type (ex. lien vers la réservation).
+    """
+    try:
+        if not client:
+            print(f"[NOTIFICATION] {code_modele} : pas de client, rien créé")
+            return None
+        variables = variables or {}
+
+        modele = NotificationModele.objects.select_related('type').filter(code=code_modele).first()
+        if not modele:
+            print(f"[NOTIFICATION] sous-type {code_modele} introuvable")
+            return None
+        if not modele.active or not modele.type.active:
+            print(f"[NOTIFICATION] {code_modele} inactif, rien créé")
+            return None
+
+        preference = modele.type.preference
+        if preference == "reservation_paiement":
+            autorise = client.notif_reservation_paiement
+        elif preference == "rappels":
+            autorise = client.notif_rappels
+        elif preference == "offres":
+            autorise = client.notif_offres
+        else:
+            autorise = True   # critique ou vide : toujours
+        if not autorise:
+            print(f"[NOTIFICATION] {code_modele} : client {client.id} a désactivé '{preference}'")
+            return None
+
+        maintenant = timezone.now()
+        # savepoint : une erreur ici ne casse pas la transaction de l'appelant
+        with transaction.atomic():
+            notification = NotificationClient.objects.create(
+                client=client,
+                modele=modele,
+                type=modele.type,
+                titre=remplacer_variables_notification(modele.titre, variables),
+                sous_titre=remplacer_variables_notification(modele.contenu, variables),
+                contenu=contenu,
+                bouton_nom=modele.bouton_nom if modele.avec_bouton else None,
+                icone=modele.icone,
+                lu=False,
+                create_date=maintenant,
+                write_date=maintenant,
+            )
+        print(f"[NOTIFICATION] {code_modele} créée id={notification.id} client={client.id}")
+        return notification
+    except Exception as e:
+        print(f"[NOTIFICATION] erreur {code_modele} : {e}")
+        return None
+
+
+def date_char_notification(date_char, dt=None):
+    """Date au format DD/MM/YYYY depuis date_depart_char / date_retour_char (sinon depuis dt)."""
+    if date_char:
+        date_char = str(date_char).strip()
+        try:
+            return datetime.strptime(date_char[:10], "%Y-%m-%d").strftime("%d/%m/%Y")
+        except ValueError:
+            return date_char
+    if dt:
+        if timezone.is_aware(dt):
+            dt = timezone.localtime(dt)
+        return dt.strftime("%d/%m/%Y")
+    return ""
+
+
+def lien_gerer_ma_reservation(reservation):
+    """Lien vers 'Gérer ma réservation' avec la ref et l'e-mail du client."""
+    from urllib.parse import urlencode
+    email = reservation.client.email if reservation.client_id and reservation.client.email else (reservation.email or "")
+    return "https://www.safarelamir.com/gerer-ma-reservation?" + urlencode({"ref": reservation.name, "email": email})
+
+
+def notif_reservation_confirmee(reservation):
+    """Sous-type reservation_confirmee : {reservation_number}, {start_date}, {end_date}, {place}."""
+    try:
+        variables = {
+            "reservation_number": reservation.name,
+            "start_date": date_char_notification(reservation.date_depart_char, reservation.date_heure_debut),
+            "end_date": date_char_notification(reservation.date_retour_char, reservation.date_heure_fin),
+            "place": reservation.lieu_depart.name if reservation.lieu_depart_id else "",
+        }
+        lien = lien_gerer_ma_reservation(reservation)
+        contenu = f'<a href="{lien}">Gérer ma réservation</a>'
+        return creer_notification_client(reservation.client, "reservation_confirmee", variables, contenu=contenu)
+    except Exception as e:
+        print(f"[NOTIFICATION] erreur reservation_confirmee reservation {getattr(reservation, 'id', None)} : {e}")
+        return None
