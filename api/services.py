@@ -7315,16 +7315,17 @@ def creer_notification_client(client, code_modele, variables=None, contenu=None)
             return None
 
         preference = modele.type.preference
+        # NULL en base = valeur par défaut (true, true, false)
         if preference == "reservation_paiement":
-            autorise = client.notif_reservation_paiement
+            autorise = client.notif_reservation_paiement is not False
         elif preference == "rappels":
-            autorise = client.notif_rappels
+            autorise = client.notif_rappels is not False
         elif preference == "offres":
-            autorise = client.notif_offres
+            autorise = client.notif_offres is True
         else:
             autorise = True   # critique ou vide : toujours
         if not autorise:
-            print(f"[NOTIFICATION] {code_modele} : client {client.id} a désactivé '{preference}'")
+            print(f"[NOTIFICATION] {code_modele} : client {client.id} a désactivé '{preference}' (notif_reservation_paiement={client.notif_reservation_paiement}, notif_rappels={client.notif_rappels}, notif_offres={client.notif_offres})")
             return None
 
         maintenant = timezone.now()
@@ -7381,8 +7382,8 @@ def notif_reservation_confirmee(reservation):
             "end_date": date_char_notification(reservation.date_retour_char, reservation.date_heure_fin),
             "place": reservation.lieu_depart.name if reservation.lieu_depart_id else "",
         }
-        lien = lien_gerer_ma_reservation(reservation)
-        contenu = f'<a href="{lien}">Gérer ma réservation</a>'
+        email_client = reservation.client.email if reservation.client_id and reservation.client.email else (reservation.email or "")
+        contenu = f"Gérer ma réservation - {reservation.name} - {email_client}"
         return creer_notification_client(reservation.client, "reservation_confirmee", variables, contenu=contenu)
     except Exception as e:
         print(f"[NOTIFICATION] erreur reservation_confirmee reservation {getattr(reservation, 'id', None)} : {e}")
