@@ -1438,7 +1438,7 @@ def ma_reservation_detail(ref, email, country_code):
         matricule = False
         if ma_reservation.date_heure_debut < maintenant_vehicule + timedelta(hours=12):
             if ma_reservation.vehicule is not None:
-                couleur = ma_reservation.vehicule.couleur or False
+                couleur = ma_reservation.vehicule.color or False
                 matricule = ma_reservation.vehicule.matricule or False
             else:
                 matricule = ma_reservation.matricule or False
