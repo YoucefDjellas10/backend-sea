@@ -7419,3 +7419,12 @@ def notif_avis(reservation, html_message):
     except Exception as e:
         print(f"[NOTIFICATION] erreur avis reservation {getattr(reservation, 'id', None)} : {e}")
         return None
+
+
+def notif_caution_a_deposer(reservation, html_message):
+    """Sous-type caution_a_deposer : pas de variable ; contenu = HTML du mail checklist finale."""
+    try:
+        return creer_notification_client(reservation.client, "caution_a_deposer", {}, contenu=html_message)
+    except Exception as e:
+        print(f"[NOTIFICATION] erreur caution_a_deposer reservation {getattr(reservation, 'id', None)} : {e}")
+        return None

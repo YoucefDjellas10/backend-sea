@@ -300,6 +300,7 @@ def checklist_mail_view(request):
         )
         reservation.check_list = "oui"
         reservation.save()
+        notif_caution_a_deposer(reservation, html_message)
         return JsonResponse({"message": "mail de relance envoyé.",  "url": url}, status=200)
 
     except Exception as e:
