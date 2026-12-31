@@ -10292,3 +10292,248 @@ def degradation_photo_get(request):
     except Exception as e:
         print(f"[DEGRADATION PHOTO] erreur : {type(e).__name__}: {e}")
         return JsonResponse({"success": False, "message": str(e)}, status=400)
+
+
+@csrf_exempt
+def reservation_degradations_get(request):
+    # GET reservation-degradations/?ref=<référence>&country_code=<DZ|...> (Authorization: Bearer <token>)
+    # Écran « Ma réservation » après le retour : infos réservation + lignes de dégradation + pénalités + caution.
+    # Montants en € (sauf montant_paye, converti en DA si country_code = DZ, comme ma_reservation_detail).
+    if request.method != 'GET':
+        return JsonResponse({"success": False, "message": "Seules les requêtes GET sont autorisées."}, status=405)
+    client_id, erreur = _client_du_token(request)
+    if erreur:
+        return erreur
+    try:
+        from django.db import connection
+
+        ref = (request.GET.get('ref') or '').strip()
+        country_code = (request.GET.get('country_code') or '').strip().upper()
+        if not ref:
+            return JsonResponse({"success": False, "message": "Paramètre obligatoire manquant : ref"}, status=400)
+
+        reservation = (
+            Reservation.objects
+            .select_related('lieu_retour', 'vehicule', 'zone', 'categorie_client')
+            .filter(name=ref, client_id=client_id)
+            .first()
+        )
+        if reservation is None:
+            return JsonResponse({"success": False, "message": f"Réservation introuvable pour ce client : {ref}"}, status=404)
+
+        def nombre(valeur):
+            if valeur is None:
+                return 0.0
+            return round(float(valeur), 2)
+
+        def maintenant_pour(dt):
+            if dt is not None and timezone.is_aware(dt):
+                return timezone.now()
+            return datetime.now()
+
+        # ---------- Statut (calculé) ----------
+        debut = reservation.date_heure_debut
+        fin = reservation.date_heure_fin
+        maintenant = maintenant_pour(fin or debut)
+        if reservation.status == 'annule' or reservation.etat_reservation == 'annule':
+            statut = {"code": "annulee", "name": {"fr": "Annulée"}}
+        elif fin is not None and fin < maintenant:
+            statut = {"code": "terminee", "name": {"fr": "Terminée"}}
+        elif debut is not None and debut <= maintenant:
+            statut = {"code": "en_cours", "name": {"fr": "En cours"}}
+        else:
+            statut = {"code": "confirmee", "name": {"fr": "Confirmée"}}
+
+        # ---------- Montant payé (DA si DZ) ----------
+        if country_code == "DZ":
+            taux = float(TauxChange.objects.filter(id=2).first().montant)
+        else:
+            taux = 1
+        montant_paye = nombre(float(reservation.montant_paye) * taux) if reservation.montant_paye else 0.0
+
+        lieu_retour = None
+        if reservation.lieu_retour is not None:
+            lieu_retour = {
+                "id": reservation.lieu_retour.id,
+                "name": {
+                    "fr": reservation.lieu_retour.name,
+                    "en": reservation.lieu_retour.name_en,
+                    "ar": reservation.lieu_retour.name_ar,
+                },
+            }
+
+        # ---------- Livraisons : départ et restitution (les plus récentes) ----------
+        livraison_depart = Livraison.objects.filter(reservation_id=reservation.id, lv_type='livraison').order_by('-id').first()
+        restitution = Livraison.objects.filter(reservation_id=reservation.id, lv_type='restitution').order_by('-id').first()
+
+        # Colonnes Odoo pas encore dans le modèle Django Livraison : lues en SQL
+        penalit_klm = None
+        diff_klm = None
+        penalit_carburant_euro = None
+        if restitution is not None:
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT penalit_klm, diff_klm, penalit_carburant_euro FROM livraison WHERE id = %s",
+                        [restitution.id],
+                    )
+                    ligne = cursor.fetchone()
+                if ligne:
+                    penalit_klm, diff_klm, penalit_carburant_euro = ligne
+            except Exception as e_cols:
+                print(f"[RESERVATION DEGRADATIONS {ref}] colonnes livraison : {type(e_cols).__name__}: {e_cols}")
+
+        date_constat = None
+        if restitution is not None and restitution.action_date is not None:
+            action_date = restitution.action_date
+            if timezone.is_aware(action_date):
+                action_date = timezone.localtime(action_date)
+            date_constat = action_date.strftime("%d/%m/%Y %H:%M")
+
+        # ---------- Lignes de dégradation (toutes les restitutions de la réservation) ----------
+        lignes = list(
+            Degradation.objects
+            .select_related('bareme')
+            .filter(livraison__reservation_id=reservation.id, livraison__lv_type='restitution')
+            .order_by('id')
+        )
+
+        ids_avec_photo = set()
+        if lignes:
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT res_id FROM ir_attachment WHERE res_model = 'degradation' AND res_field = 'photo' AND res_id = ANY(%s)",
+                        [[d.id for d in lignes]],
+                    )
+                    ids_avec_photo = {r[0] for r in cursor.fetchall()}
+            except Exception as e_photo:
+                print(f"[RESERVATION DEGRADATIONS {ref}] photos : {type(e_photo).__name__}: {e_photo}")
+
+        degradations = []
+        total_degats = 0.0
+        for d in lignes:
+            nom_bareme = d.bareme.name if d.bareme is not None and d.bareme.name else ""
+            nom_ligne = (d.name or "").strip()
+            if nom_bareme and nom_ligne:
+                libelle = f"{nom_bareme} - {nom_ligne}"
+            elif nom_bareme:
+                libelle = nom_bareme
+            else:
+                libelle = nom_ligne
+            montant = nombre(d.prix_eur)
+            total_degats += montant
+            degradations.append({
+                "id": d.id,
+                "libelle": libelle,
+                "montant": montant,
+                "couvert": montant == 0,
+                "has_photo": d.id in ids_avec_photo,
+            })
+        total_degats = round(total_degats, 2)
+
+        # ---------- Kilomètres (même calcul que klm_limit de ma_reservation_detail) ----------
+        klm_option = None
+        if reservation.vehicule is not None:
+            klm_option = Options.objects.filter(
+                option_code__icontains="KLM_ILLIMITED",
+                categorie_id=reservation.vehicule.categorie,
+                zone=reservation.zone,
+            ).first()
+
+        km_inclus = None
+        if reservation.opt_klm_name:
+            km_inclus = "illimitée"
+        elif reservation.categorie_client is not None and reservation.categorie_client.name == "VIP":
+            km_inclus = 275 * (reservation.nbr_jour_reservation or 0)
+        elif klm_option is not None and klm_option.limit_Klm is not None:
+            km_inclus = klm_option.limit_Klm * (reservation.nbr_jour_reservation or 0)
+
+        prix_par_km = None
+        if klm_option is not None and klm_option.penalite_Klm is not None:
+            prix_par_km = nombre(klm_option.penalite_Klm)
+
+        montant_km = nombre(penalit_klm)
+        montant_retard = 0.0  # à 0 pour l'instant (demandé par Youcef)
+        montant_carburant = nombre(penalit_carburant_euro)
+        total_supplements = round(montant_km + montant_retard + montant_carburant, 2)
+
+        # ---------- Protection / caution ----------
+        franchise = nombre(reservation.opt_protection_caution)
+        total_a_charge = nombre(restitution.degradation_limit_euro) if restitution is not None else 0.0
+        caution_montant = nombre(restitution.opt_protection_caution) if restitution is not None else 0.0
+        caution_retenue = total_a_charge
+        caution_liberee = round(max(0.0, caution_montant - caution_retenue), 2)
+
+        # ---------- Contestation ----------
+        date_limite_contestation = None
+        peut_contester = False
+        if fin is not None:
+            limite = fin + timedelta(days=14)
+            limite_affichee = timezone.localtime(limite) if timezone.is_aware(limite) else limite
+            date_limite_contestation = limite_affichee.strftime("%d/%m/%Y")
+            peut_contester = (
+                restitution is not None
+                and len(lignes) > 0
+                and maintenant_pour(limite) <= limite
+            )
+
+        return JsonResponse({
+            "success": True,
+            "reservation": {
+                "id": reservation.id,
+                "reference": reservation.name,
+                "modele_name": reservation.model_name,
+                "statut": statut,
+                "montant_paye": montant_paye,
+                "photo": reservation.photo_link,
+                "date_depart_char": reservation.date_depart_char,
+                "heure_depart_char": reservation.heure_depart_char,
+                "date_retour_char": reservation.date_retour_char,
+                "heure_retour_char": reservation.heure_retour_char,
+                "lieu_retour": lieu_retour,
+                "nombre_de_jours": reservation.nbr_jour_reservation,
+            },
+            "date_constat": date_constat,
+            "degradations": degradations,
+            "total_degats": total_degats,
+            "protection": {
+                "name": reservation.opt_protection_name,
+                "franchise": franchise,
+            },
+            "supplements": {
+                "kilometres": {
+                    "montant": montant_km,
+                    "km_depasses": diff_klm,
+                    "km_inclus": km_inclus,
+                    "prix_par_km": prix_par_km,
+                },
+                "retard": {
+                    "montant": montant_retard,
+                },
+                "carburant": {
+                    "montant": montant_carburant,
+                    "niveau_depart": livraison_depart.etat_carburant if livraison_depart is not None else None,
+                    "niveau_retour": restitution.etat_carburant if restitution is not None else None,
+                },
+                "total": total_supplements,
+            },
+            "total_a_charge": total_a_charge,
+            "caution": {
+                "montant": caution_montant,
+                "type": reservation.type_caution,
+                "retenue": caution_retenue,
+                "retenue_degats": total_degats,
+                "retenue_supplements": total_supplements,
+                "liberee": caution_liberee,
+                "date_liberation": None,
+            },
+            "contestation": {
+                "peut_contester": peut_contester,
+                "date_limite": date_limite_contestation,
+            },
+        }, status=200, json_dumps_params={"ensure_ascii": False}, encoder=DjangoJSONEncoder)
+
+    except Exception as e:
+        print(f"[RESERVATION DEGRADATIONS] erreur : {type(e).__name__}: {e}")
+        return JsonResponse({"success": False, "message": str(e)}, status=400)

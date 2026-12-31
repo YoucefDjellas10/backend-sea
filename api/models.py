@@ -2697,3 +2697,51 @@ class ContestationFraisPhoto(models.Model):
         db_table = 'contestation_frais_photo_rel'
         managed = False
         unique_together = (('contestation_id', 'attachment_id'),)
+
+
+# =============================================================================
+# Dégradations constatées à la restitution (tables Odoo, lecture seule : managed = False)
+# reservation -> livraison (lv_type = 'restitution') -> degradation
+# =============================================================================
+
+class BaremeDegradation(models.Model):
+    """Ligne du barème des dégradations (bareme_degradation). Seuls id et name sont utilisés."""
+    id = models.AutoField(primary_key=True)
+    name = models.CharField(max_length=255, null=True, blank=True)
+
+    class Meta:
+        db_table = 'bareme_degradation'
+        managed = False
+
+    def __str__(self):
+        return self.name or str(self.id)
+
+
+class Degradation(models.Model):
+    """Une dégradation constatée sur une restitution. prix / prix_eur sont calculés par Odoo
+    après la couverture de la protection (0 = couvert). Photo = ir_attachment (res_model 'degradation', res_field 'photo')."""
+    id = models.AutoField(primary_key=True)
+    name = models.CharField(max_length=255, null=True, blank=True)
+    livraison = models.ForeignKey(Livraison, on_delete=models.DO_NOTHING, db_column='livraison', null=True, blank=True, related_name='degradations')
+    categorie_lv = models.IntegerField(null=True, blank=True)
+    type_degradation = models.IntegerField(null=True, blank=True)
+    bareme = models.ForeignKey(BaremeDegradation, on_delete=models.DO_NOTHING, db_column='degradation', null=True, blank=True, related_name='degradations')
+    type = models.IntegerField(null=True, blank=True)
+    categorie = models.IntegerField(null=True, blank=True)
+    devise = models.IntegerField(null=True, blank=True)
+    devise_eur = models.IntegerField(null=True, blank=True)
+    prix = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    prix_eur = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    note = models.TextField(null=True, blank=True)
+    create_uid = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='create_uid', null=True, blank=True, related_name='degradation_create')
+    create_date = models.DateTimeField(null=True, blank=True)
+    write_uid = models.ForeignKey(Users, on_delete=models.DO_NOTHING, db_column='write_uid', null=True, blank=True, related_name='degradation_write')
+    write_date = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'degradation'
+        managed = False
+        ordering = ['id']
+
+    def __str__(self):
+        return str(self.id)

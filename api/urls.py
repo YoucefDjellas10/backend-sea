@@ -115,5 +115,6 @@ urlpatterns += [
     path("contestation-frais-post/", contestation_frais_post, name="contestation_frais_post"),
     path("contestation-frais-get/", contestation_frais_get, name="contestation_frais_get"),
     path("degradation-photo/", degradation_photo_get, name="degradation_photo_get"),
+    path("reservation-degradations/", reservation_degradations_get, name="reservation_degradations_get"),
 
 ]
