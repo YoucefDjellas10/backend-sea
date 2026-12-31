@@ -7407,3 +7407,15 @@ def notif_bienvenue_bord(reservation):
     except Exception as e:
         print(f"[NOTIFICATION] erreur bienvenue_bord reservation {getattr(reservation, 'id', None)} : {e}")
         return None
+
+
+def notif_avis(reservation, html_message):
+    """Sous-type avis : {reservation_number} ; contenu = HTML du mail de demande d'avis envoyé."""
+    try:
+        variables = {
+            "reservation_number": reservation.name,
+        }
+        return creer_notification_client(reservation.client, "avis", variables, contenu=html_message)
+    except Exception as e:
+        print(f"[NOTIFICATION] erreur avis reservation {getattr(reservation, 'id', None)} : {e}")
+        return None

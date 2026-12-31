@@ -136,6 +136,7 @@ def avis_tripadvisor_mail_view(request):
         )
         reservation.avis_tripadvisor = "oui"
         reservation.save()
+        notif_avis(reservation, html_message)
         return JsonResponse({"message": "mail de demande d'avis google envoyé."}, status=200)
 
     except Exception as e:
@@ -173,6 +174,7 @@ def avis_trustpilot_mail_view(request):
         )
         reservation.avis_tustpilot = "oui"
         reservation.save()
+        notif_avis(reservation, html_message)
         return JsonResponse({"message": "mail de demande d'avis google envoyé."}, status=200)
 
     except Exception as e:
@@ -212,6 +214,7 @@ def avis_google_mail_view(request):
         )
         reservation.avis_google = "oui"
         reservation.save()
+        notif_avis(reservation, html_message)
         return JsonResponse({"message": "mail de demande d'avis google envoyé."}, status=200)
 
     except Exception as e:
