@@ -1429,6 +1429,35 @@ def ma_reservation_detail(ref, email, country_code):
             "hors_zone": hors_zone
         })
 
+        # Couleur + matricule : communiqués seulement si le départ est dans moins de 12h (ou déjà passé)
+        if timezone.is_aware(ma_reservation.date_heure_debut):
+            maintenant_vehicule = timezone.now()
+        else:
+            maintenant_vehicule = datetime.now()
+        couleur = False
+        matricule = False
+        if ma_reservation.date_heure_debut < maintenant_vehicule + timedelta(hours=12):
+            if ma_reservation.vehicule is not None:
+                couleur = ma_reservation.vehicule.couleur or False
+                matricule = ma_reservation.vehicule.matricule or False
+            else:
+                matricule = ma_reservation.matricule or False
+
+        # Dégradation : existe-t-il une ligne « degradation » sur une restitution de cette réservation ?
+        # (pas de modèle Django pour degradation : requête SQL, colonne livraison = FK livraison.id)
+        has_degradation = False
+        try:
+            from django.db import connection
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT EXISTS (SELECT 1 FROM degradation d JOIN livraison l ON l.id = d.livraison "
+                    "WHERE l.reservation = %s AND l.lv_type = 'restitution')",
+                    [ma_reservation.id],
+                )
+                has_degradation = bool(cursor.fetchone()[0])
+        except Exception as e_degradation:
+            print(f"[MA RESERVATION DEGRADATION] {type(e_degradation).__name__}: {e_degradation}")
+
         free_options = free_options_f(ma_reservation.client.id if ma_reservation.client else None)
 
         # ══════════════ RECAP (mêmes attributs que search_result_vehicule) ══════════════
@@ -2207,6 +2236,9 @@ def ma_reservation_detail(ref, email, country_code):
                     'opt_siege_c_price': ma_reservation.opt_siege_c_prix * taux_change if ma_reservation.opt_siege_c_prix else 0,
                     'opt_siege_c_total': ma_reservation.opt_siege_c_total * taux_change if ma_reservation.opt_siege_c_total else 0,
                     'vehicule_id': ma_reservation.vehicule.id,
+                    'couleur': couleur,
+                    'matricule': matricule,
+                    'has_degradation': has_degradation,
                     "car_description_fr":ma_reservation.modele.description_fr,
                     "car_description_en":ma_reservation.modele.description_en,
                     "car_description_ar":ma_reservation.modele.description_ar,
@@ -2322,6 +2354,9 @@ def ma_reservation_detail(ref, email, country_code):
                     'opt_siege_c_price': ma_reservation.opt_siege_c_prix,
                     'opt_siege_c_total': ma_reservation.opt_siege_c_total,
                     'vehicule_id': ma_reservation.vehicule.id,
+                    'couleur': couleur,
+                    'matricule': matricule,
+                    'has_degradation': has_degradation,
                     "car_description_fr":ma_reservation.modele.description_fr,
                     "car_description_en":ma_reservation.modele.description_en,
                     "car_description_ar":ma_reservation.modele.description_ar,
@@ -7427,4 +7462,29 @@ def notif_caution_a_deposer(reservation, html_message):
         return creer_notification_client(reservation.client, "caution_a_deposer", {}, contenu=html_message)
     except Exception as e:
         print(f"[NOTIFICATION] erreur caution_a_deposer reservation {getattr(reservation, 'id', None)} : {e}")
+        return None
+
+
+def notif_caution_liberee(reservation, html_message):
+    """Sous-type caution_liberee : {reservation_number} ; contenu = HTML du mail de remboursement de caution."""
+    try:
+        variables = {
+            "reservation_number": reservation.name,
+        }
+        return creer_notification_client(reservation.client, "caution_liberee", variables, contenu=html_message)
+    except Exception as e:
+        print(f"[NOTIFICATION] erreur caution_liberee reservation {getattr(reservation, 'id', None)} : {e}")
+        return None
+
+
+def notif_retour_confirme(reservation, html_message):
+    """Sous-type retour_confirme : {reservation_number}, {place} = lieu de RETOUR ; contenu = HTML du mail de restitution."""
+    try:
+        variables = {
+            "reservation_number": reservation.name,
+            "place": reservation.lieu_retour.name if reservation.lieu_retour_id else "",
+        }
+        return creer_notification_client(reservation.client, "retour_confirme", variables, contenu=html_message)
+    except Exception as e:
+        print(f"[NOTIFICATION] erreur retour_confirme reservation {getattr(reservation, 'id', None)} : {e}")
         return None
